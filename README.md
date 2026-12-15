@@ -96,9 +96,19 @@ A restauração substitui a base e os anexos atuais. Antes dela, crie e preserve
 
 > A pasta local facilita a homologação, mas não é cópia externa. Em produção, replique os pacotes criptografados para armazenamento institucional separado, com controle de acesso e teste periódico de restauração.
 
+### Criar o primeiro administrador (produção)
+
+Nenhum usuário administrador é definido no `.env`. Com o PostgreSQL em execução, quem opera o servidor cria a conta de forma interativa:
+
+```bash
+docker compose run --rm --no-deps api criar-administrador
+```
+
+O comando pede nome, login (`nome.sobrenome`), e-mail opcional e o setor (um setor ativo existente ou uma nova secretaria e setor), mostra um resumo e pede confirmação. A senha é **gerada aleatoriamente** (20 caracteres), exibida uma única vez no terminal e nunca gravada em arquivo, variável de ambiente ou log. No primeiro acesso o sistema exige a troca da senha, o aceite do termo de consentimento e o cadastro do MFA. A conta recebe todas as permissões no setor escolhido e a criação é registrada na auditoria (`ADMIN_ACCOUNT_BOOTSTRAPPED`). O comando nunca altera contas existentes (login ou e-mail repetido encerra sem mudanças) e, se já houver administrador ativo, exige a confirmação digitada `CRIAR ADMINISTRADOR` — nesse caso prefira criar contas pela tela Configurações › Usuários. Entregue a senha temporária pessoalmente ao titular e limpe o histórico do terminal.
+
 ### Preparar dados sintéticos de homologação
 
-Defina uma senha temporária forte, com pelo menos 12 caracteres, em `DEV_ADMIN_PASSWORD` no arquivo `.env`. Depois execute `docker compose --profile tools run --rm seed`. O processo é idempotente e cria somente uma secretaria, um setor e um administrador identificados como dados de teste.
+Execute `docker compose --profile tools run --rm seed`. O processo é idempotente e cria somente uma secretaria, um setor e um administrador (`administrador.homologacao`) identificados como dados de teste. A cada execução o administrador de homologação recebe uma nova senha temporária aleatória, exibida uma única vez, que deve ser trocada no primeiro acesso.
 
 O seed recusa execução quando `NODE_ENV` não é `development`. Ele não faz parte da inicialização normal e nunca deve ser usado para cadastrar pessoas reais ou preparar produção.
 

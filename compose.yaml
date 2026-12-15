@@ -153,9 +153,6 @@ services:
     environment:
       NODE_ENV: development
       DATABASE_URL: postgresql://${POSTGRES_USER:-pmps}:${POSTGRES_PASSWORD:-pmps}@postgres:5432/${POSTGRES_DB:-comunicacao_interna}
-      DEV_ADMIN_EMAIL: ${DEV_ADMIN_EMAIL:-admin.teste@localhost.invalid}
-      DEV_ADMIN_NAME: ${DEV_ADMIN_NAME:-Administrador de Homologação}
-      DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:-}
     depends_on:
       postgres:
         condition: service_healthy

@@ -15,6 +15,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import br.gov.pmps.comunicacao.autenticacao.CodificadorSenha;
+import br.gov.pmps.comunicacao.banco.CriacaoAdministrador;
 import br.gov.pmps.comunicacao.banco.SementeDesenvolvimento;
 import br.gov.pmps.comunicacao.configuracao.Ambiente;
 import br.gov.pmps.comunicacao.configuracao.ConfiguracaoAplicacao;
@@ -22,7 +23,8 @@ import br.gov.pmps.comunicacao.configuracao.UrlBanco;
 
 /**
  * Ponto de entrada da API. Sem argumentos, aplica as migrações e inicia o servidor HTTP.
- * Comandos: {@code migrar} (somente migrações) e {@code semear-desenvolvimento} (dados sintéticos de homologação).
+ * Comandos: {@code migrar} (somente migrações), {@code criar-administrador} (conta ADMIN interativa, senha temporária gerada)
+ * e {@code semear-desenvolvimento} (dados sintéticos de homologação).
  */
 @SpringBootConfiguration
 @EnableAutoConfiguration(exclude = FlywayAutoConfiguration.class)
@@ -48,7 +50,14 @@ public class Aplicacao {
                             contexto.getBean(CodificadorSenha.class));
                 }
             }
-            default -> throw new IllegalArgumentException("Comando desconhecido: use servidor, migrar ou semear-desenvolvimento.");
+            case "criar-administrador" -> {
+                aplicacao.setWebApplicationType(WebApplicationType.NONE);
+                try (ConfigurableApplicationContext contexto = aplicacao.run()) {
+                    CriacaoAdministrador.executar(contexto.getBean(JdbcClient.class), contexto.getBean(TransactionTemplate.class),
+                            contexto.getBean(CodificadorSenha.class));
+                }
+            }
+            default -> throw new IllegalArgumentException("Comando desconhecido: use servidor, migrar, criar-administrador ou semear-desenvolvimento.");
         }
     }
 

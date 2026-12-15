@@ -1,6 +1,5 @@
 package br.gov.pmps.comunicacao.banco;
 
-import java.util.Locale;
 import java.util.Map;
 
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -10,7 +9,8 @@ import br.gov.pmps.comunicacao.autenticacao.CodificadorSenha;
 
 /**
  * Dados sintéticos de homologação: uma secretaria, um setor e um administrador. Recusa executar fora de
- * NODE_ENV=development e exige DEV_ADMIN_PASSWORD com ao menos 12 caracteres.
+ * NODE_ENV=development. Nenhuma credencial vem do ambiente: a cada execução o administrador de homologação recebe uma
+ * senha temporária aleatória, exibida uma única vez, que deve ser trocada no primeiro acesso.
  */
 public final class SementeDesenvolvimento {
 
@@ -21,15 +21,9 @@ public final class SementeDesenvolvimento {
         if (!"development".equals(variaveis.get("NODE_ENV"))) {
             throw new IllegalStateException("A semente de desenvolvimento só pode ser executada com NODE_ENV=development.");
         }
-        String senha = variaveis.getOrDefault("DEV_ADMIN_PASSWORD", "");
-        if (senha.length() < 12) {
-            throw new IllegalStateException("Defina DEV_ADMIN_PASSWORD com pelo menos 12 caracteres.");
-        }
-        String email = variaveis.getOrDefault("DEV_ADMIN_EMAIL", "admin.teste@localhost.invalid").toLowerCase(Locale.ROOT);
-        String nome = variaveis.getOrDefault("DEV_ADMIN_NAME", "Administrador de Homologação");
-        if (!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") || nome.length() < 2) {
-            throw new IllegalStateException("DEV_ADMIN_EMAIL ou DEV_ADMIN_NAME inválido.");
-        }
+        String senha = CriacaoAdministrador.gerarSenhaTemporaria();
+        String email = "admin.teste@localhost.invalid";
+        String nome = "Administrador de Homologação";
         CatalogoRbacSistema.sincronizar(banco, transacao);
         String hash = codificador.gerarHash(senha);
         transacao.executeWithoutResult(estado -> {
@@ -43,9 +37,9 @@ public final class SementeDesenvolvimento {
                     """).param("secretaria", secretaria).query(String.class).single();
             String usuario = banco.sql("""
                     insert into users (name, login, email, active, type, status, password_hash, password_reset_required)
-                    values (:nome, 'administrador.homologacao', :email, true, 'ADMIN', 'ACTIVE', :hash, false)
+                    values (:nome, 'administrador.homologacao', :email, true, 'ADMIN', 'ACTIVE', :hash, true)
                     on conflict (email) do update set name = excluded.name, login = excluded.login, active = true, type = 'ADMIN', status = 'ACTIVE',
-                        password_hash = excluded.password_hash, password_reset_required = false
+                        password_hash = excluded.password_hash, password_reset_required = true
                     returning id
                     """).param("nome", nome).param("email", email).param("hash", hash).query(String.class).single();
             banco.sql("""
@@ -58,6 +52,7 @@ public final class SementeDesenvolvimento {
                     select :usuario::uuid, :setor::uuid, id from permissions on conflict do nothing
                     """).param("usuario", usuario).param("setor", setor).update();
         });
-        System.out.println("Dados sintéticos preparados para " + email + ".");
+        System.out.println("Dados sintéticos preparados. Login: administrador.homologacao | Senha temporária: " + senha);
+        System.out.println("A senha é exibida somente agora e deverá ser trocada no primeiro acesso.");
     }
 }

@@ -24,5 +24,5 @@ ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -Djava.awt.headless=true"
 USER pmps
 EXPOSE 3333
 
-# Sem argumentos: aplica as migrações e inicia a API. Outros comandos: migrar, semear-desenvolvimento.
+# Sem argumentos: aplica as migrações e inicia a API. Outros comandos: migrar, criar-administrador, semear-desenvolvimento.
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]

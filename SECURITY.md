@@ -39,7 +39,7 @@ Este sistema deve ser tratado como aplicação institucional com documentos rest
 
 1. Publicar somente atrás de TLS e definir `COOKIE_SECURE=true`.
 2. Configurar `WEB_ORIGIN` com a origem HTTPS exata, sem curingas.
-3. Substituir credenciais de exemplo e armazenar segredos fora do repositório.
+3. Substituir credenciais de exemplo e armazenar segredos fora do repositório. Nenhuma conta de administrador é definida por variável de ambiente: o primeiro administrador é criado com `criar-administrador` (interativo, senha temporária aleatória exibida uma única vez, troca de senha e MFA obrigatórios no primeiro acesso, registro em auditoria).
 4. Definir e proteger `MFA_ENCRYPTION_SECRET` e formalizar a recuperação administrativa auditada de contas em caso de perda do autenticador.
 5. Definir processo formal de ativação, recuperação e desligamento de contas.
 6. Validar RBAC por unidade com testes de acesso horizontal e vertical.

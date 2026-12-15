@@ -1,0 +1,7 @@
+import { useEffect, useRef } from 'react';
+
+export function ConfirmationDialog({ title, message, confirmLabel, tone = 'primary', busy = false, onConfirm, onCancel }: { title: string; message: string; confirmLabel: string; tone?: 'primary' | 'warning'; busy?: boolean; onConfirm: () => void; onCancel: () => void }) {
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { cancelRef.current?.focus(); const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !busy) onCancel(); }; document.addEventListener('keydown', close); return () => document.removeEventListener('keydown', close); }, [busy, onCancel]);
+  return <div className="confirmation-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !busy) onCancel(); }}><section className="confirmation-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirmation-title" aria-describedby="confirmation-message"><header><span className={`confirmation-symbol ${tone}`} aria-hidden="true">{tone === 'warning' ? '!' : '?'}</span><div><h3 id="confirmation-title">{title}</h3><p id="confirmation-message">{message}</p></div></header><footer><button ref={cancelRef} type="button" className="secondary-action" disabled={busy} onClick={onCancel}>Cancelar</button><button type="button" className={tone === 'warning' ? 'warning-action' : undefined} disabled={busy} onClick={onConfirm}>{busy ? 'Processando…' : confirmLabel}</button></footer></section></div>;
+}

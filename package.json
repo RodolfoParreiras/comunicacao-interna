@@ -1,0 +1,22 @@
+{
+  "name": "comunicacao-interna-pmps",
+  "version": "0.2.0",
+  "private": true,
+  "packageManager": "pnpm@11.19.0",
+  "scripts": {
+    "build": "pnpm -r build",
+    "dev": "pnpm --filter @pmps/web dev",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "check:api": "docker build -f apps/api/Dockerfile --target build .",
+    "check": "pnpm lint && pnpm typecheck && pnpm test && pnpm build && pnpm check:api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.34.0",
+    "eslint": "^9.34.0",
+    "globals": "^16.3.0",
+    "typescript": "^5.9.2",
+    "typescript-eslint": "^8.41.0"
+  }
+}

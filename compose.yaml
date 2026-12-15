@@ -1,0 +1,180 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-comunicacao_interna}
+      POSTGRES_USER: ${POSTGRES_USER:-pmps}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pmps}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pmps -d comunicacao_interna"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3333
+      TRUST_PROXY: "true"
+      GLOBAL_RATE_LIMIT_MAX: ${GLOBAL_RATE_LIMIT_MAX:-300}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pmps}:${POSTGRES_PASSWORD:-pmps}@postgres:5432/${POSTGRES_DB:-comunicacao_interna}
+      WEB_ORIGIN: http://192.168.111.51:${WEB_PORT:-8888}
+      SESSION_COOKIE_NAME: pmps_session
+      SESSION_TTL_HOURS: 12
+      COOKIE_SECURE: "false"
+      UPLOAD_DIR: /data/uploads
+      INITIAL_USER_PASSWORD: ${INITIAL_USER_PASSWORD:-Mudar@123!}
+      DOCUMENT_SIGNING_SECRET: ${DOCUMENT_SIGNING_SECRET:-development-only-change-this-signing-secret}
+      MFA_ENCRYPTION_SECRET: ${MFA_ENCRYPTION_SECRET:-development-only-change-this-mfa-secret}
+    volumes:
+      - uploads_data:/data/uploads
+    networks:
+      - app
+      - data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 200
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3333/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: /api
+    restart: unless-stopped
+    ports:
+      - "${WEB_PORT:-8888}:80"
+    networks:
+      - edge
+      - app
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 256m
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/container-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backup:
+    build:
+      context: .
+      dockerfile: infra/backup/Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: America/Sao_Paulo
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-comunicacao_interna}
+      POSTGRES_USER: ${POSTGRES_USER:-pmps}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pmps}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?Configure BACKUP_ENCRYPTION_PASSPHRASE no arquivo .env}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+    volumes:
+      - uploads_data:/data/uploads:ro
+      - ./backups:/backups
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/last-backup-success"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+
+  restore:
+    build:
+      context: .
+      dockerfile: infra/backup/Dockerfile
+    profiles: ["tools"]
+    entrypoint: ["/usr/local/bin/pmps-restore"]
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_DB: ${POSTGRES_DB:-comunicacao_interna}
+      POSTGRES_USER: ${POSTGRES_USER:-pmps}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pmps}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?Configure BACKUP_ENCRYPTION_PASSPHRASE no arquivo .env}
+      BACKUP_FILE: ${BACKUP_FILE:-}
+      RESTORE_CONFIRMATION: ${RESTORE_CONFIRMATION:-}
+    volumes:
+      - uploads_data:/data/uploads
+      - ./backups:/backups:ro
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  seed:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    profiles: ["tools"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pmps}:${POSTGRES_PASSWORD:-pmps}@postgres:5432/${POSTGRES_DB:-comunicacao_interna}
+      DEV_ADMIN_EMAIL: ${DEV_ADMIN_EMAIL:-admin.teste@localhost.invalid}
+      DEV_ADMIN_NAME: ${DEV_ADMIN_NAME:-Administrador de Homologação}
+      DEV_ADMIN_PASSWORD: ${DEV_ADMIN_PASSWORD:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 100
+    command: ["semear-desenvolvimento"]
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+networks:
+  edge:
+  app:
+    internal: true
+  data:
+    internal: true

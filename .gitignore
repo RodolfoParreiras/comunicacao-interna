@@ -1,0 +1,26 @@
+node_modules/
+.pnpm-store/
+dist/
+coverage/
+.env
+.env.local
+*.log
+.DS_Store
+_doc_review/
+backups/*
+!backups/.gitkeep
+
+# API Java (Maven)
+apps/api/target/
+
+# Dados extraídos do sistema legado (contêm dados pessoais)
+bd_comunicacao/
+
+# Ambiente local
+.idea/
+output/
+tmp/
+.claude/settings.local.json
+*.tsbuildinfo
+apps/web/vite.config.js
+apps/web/vite.config.d.ts

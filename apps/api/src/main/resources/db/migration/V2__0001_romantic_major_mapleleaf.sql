@@ -1,0 +1,1 @@
+ALTER TABLE "user_unit_roles" ADD CONSTRAINT "user_unit_roles_membership_fk" FOREIGN KEY ("user_id","unit_id") REFERENCES "public"."user_units"("user_id","unit_id") ON DELETE no action ON UPDATE no action;

@@ -1,0 +1,14 @@
+.git
+.gitignore
+.pnpm-store
+node_modules
+**/node_modules
+**/dist
+coverage
+**/coverage
+.env
+*.log
+_doc_review
+backups
+apps/api/target
+bd_comunicacao

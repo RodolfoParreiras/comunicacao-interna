@@ -1,0 +1,26 @@
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD em um cofre de segredos}
+
+  api:
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-pmps}:${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-comunicacao_interna}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Defina a origem HTTPS exata do sistema}
+      COOKIE_SECURE: "true"
+      DOCUMENT_SIGNING_SECRET: ${DOCUMENT_SIGNING_SECRET:?Defina DOCUMENT_SIGNING_SECRET com valor aleatorio exclusivo}
+      MFA_ENCRYPTION_SECRET: ${MFA_ENCRYPTION_SECRET:?Defina MFA_ENCRYPTION_SECRET com valor aleatorio exclusivo}
+
+  backup:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?Defina BACKUP_ENCRYPTION_PASSPHRASE em um cofre de segredos}
+
+  restore:
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Defina POSTGRES_PASSWORD}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?Defina BACKUP_ENCRYPTION_PASSPHRASE em um cofre de segredos}
+
+  web:
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8888}:80"

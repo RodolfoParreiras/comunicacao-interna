@@ -14,7 +14,7 @@ services:
       - no-new-privileges:true
     pids_limit: 200
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U pmps -d comunicacao_interna"]
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
       interval: 5s
       timeout: 5s
       retries: 10
@@ -31,10 +31,10 @@ services:
       TRUST_PROXY: "true"
       GLOBAL_RATE_LIMIT_MAX: ${GLOBAL_RATE_LIMIT_MAX:-300}
       DATABASE_URL: postgresql://${POSTGRES_USER:-pmps}:${POSTGRES_PASSWORD:-pmps}@postgres:5432/${POSTGRES_DB:-comunicacao_interna}
-      WEB_ORIGIN: http://192.168.111.51:${WEB_PORT:-8888}
+      WEB_ORIGIN: ${WEB_ORIGIN:?Defina WEB_ORIGIN no .env com o endereço exato de acesso, ex. http://IP-DO-SERVIDOR:8888}
       SESSION_COOKIE_NAME: pmps_session
       SESSION_TTL_HOURS: 12
-      COOKIE_SECURE: "false"
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
       UPLOAD_DIR: /data/uploads
       INITIAL_USER_PASSWORD: ${INITIAL_USER_PASSWORD:-Mudar@123!}
       DOCUMENT_SIGNING_SECRET: ${DOCUMENT_SIGNING_SECRET:-development-only-change-this-signing-secret}

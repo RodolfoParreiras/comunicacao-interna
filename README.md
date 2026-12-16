@@ -96,6 +96,17 @@ A restauração substitui a base e os anexos atuais. Antes dela, crie e preserve
 
 > A pasta local facilita a homologação, mas não é cópia externa. Em produção, replique os pacotes criptografados para armazenamento institucional separado, com controle de acesso e teste periódico de restauração.
 
+### Implantar em produção (servidor)
+
+A configuração de produção fica num `docker-compose.yml` próprio do servidor, **fora do repositório** (ele contém os segredos), na pasta acima do clone — por exemplo `/opt/docker/cominterna/docker-compose.yml` com o código em `/opt/docker/cominterna/comunicacao-interna`. Não é usado `.env`.
+
+1. Dentro do clone, gere o arquivo com segredos aleatórios: `sh deploy/gerar-compose.sh IP_DO_SERVIDOR [PORTA]`. O script parte de `deploy/docker-compose.modelo.yml`, grava `../docker-compose.yml` com permissão 600, cria `../backups` e nunca sobrescreve um arquivo existente.
+2. Guarde uma cópia do arquivo gerado num cofre de senhas.
+3. Na pasta de cima (`cd ..`), execute `docker compose up -d --build` e confira `docker compose ps`.
+4. Crie o primeiro administrador (seção abaixo).
+
+Para atualizar: `git -C comunicacao-interna pull && docker compose up -d --build`, sempre na pasta do `docker-compose.yml`. Ajustes de configuração (origem, porta, cookie seguro com TLS) são feitos diretamente nesse arquivo.
+
 ### Criar o primeiro administrador (produção)
 
 Nenhum usuário administrador é definido no `.env`. Com o PostgreSQL em execução, quem opera o servidor cria a conta de forma interativa:

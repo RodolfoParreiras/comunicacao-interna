@@ -1,0 +1,174 @@
+# Modelo do docker-compose.yml de produção. NÃO edite este arquivo com valores reais:
+# gere o arquivo do servidor com deploy/gerar-compose.sh, que substitui os marcadores
+# __...__ por valores aleatórios e grava o resultado FORA do repositório.
+#
+# O arquivo gerado contém todos os segredos do sistema. Guarde uma cópia num cofre de
+# senhas: sem MFA_ENCRYPTION_SECRET os MFA cadastrados param de funcionar, sem
+# DOCUMENT_SIGNING_SECRET as assinaturas deixam de ser válidas e sem
+# BACKUP_ENCRYPTION_PASSPHRASE os backups não podem ser restaurados.
+
+name: cominterna
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: "comunicacao_interna"
+      POSTGRES_USER: "pmps"
+      POSTGRES_PASSWORD: "__SENHA_BANCO__"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    build:
+      context: ./__REPOSITORIO__
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: "production"
+      API_HOST: "0.0.0.0"
+      API_PORT: "3333"
+      TRUST_PROXY: "true"
+      GLOBAL_RATE_LIMIT_MAX: "300"
+      DATABASE_URL: "postgresql://pmps:__SENHA_BANCO__@postgres:5432/comunicacao_interna"
+      # Endereço exato que os usuários digitam no navegador, sem barra no final.
+      # Com o Traefik e TLS: "https://dominio" e COOKIE_SECURE "true".
+      WEB_ORIGIN: "http://__IP__:__PORTA__"
+      COOKIE_SECURE: "false"
+      SESSION_COOKIE_NAME: "pmps_session"
+      SESSION_TTL_HOURS: "12"
+      UPLOAD_DIR: "/data/uploads"
+      # Senha que usuários novos recebem e que "Redefinir senha" aplica (troca obrigatória no acesso).
+      INITIAL_USER_PASSWORD: "__SENHA_INICIAL__"
+      DOCUMENT_SIGNING_SECRET: "__SEGREDO_ASSINATURA__"
+      MFA_ENCRYPTION_SECRET: "__SEGREDO_MFA__"
+    volumes:
+      - uploads_data:/data/uploads
+    networks:
+      - app
+      - data
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 200
+    mem_limit: 768m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:3333/api/v1/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  web:
+    build:
+      context: ./__REPOSITORIO__
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_API_URL: /api
+    restart: unless-stopped
+    ports:
+      - "__PORTA__:80"
+    networks:
+      - edge
+      - app
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 256m
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1/container-health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backup:
+    build:
+      context: ./__REPOSITORIO__
+      dockerfile: infra/backup/Dockerfile
+    restart: unless-stopped
+    environment:
+      TZ: "America/Sao_Paulo"
+      POSTGRES_HOST: "postgres"
+      POSTGRES_DB: "comunicacao_interna"
+      POSTGRES_USER: "pmps"
+      POSTGRES_PASSWORD: "__SENHA_BANCO__"
+      BACKUP_ENCRYPTION_PASSPHRASE: "__SEGREDO_BACKUP__"
+      BACKUP_INTERVAL_HOURS: "24"
+      BACKUP_RETENTION_DAYS: "30"
+    volumes:
+      - uploads_data:/data/uploads:ro
+      - ./backups:/backups
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/last-backup-success"]
+      interval: 5m
+      timeout: 5s
+      retries: 3
+      start_period: 2m
+
+  # Restauração (somente sob demanda):
+  #   BACKUP_FILE=nome-do-pacote.tar.gz.enc RESTORE_CONFIRMATION=RESTAURAR_DADOS_PMPS \
+  #     docker compose --profile tools run --rm restore
+  restore:
+    build:
+      context: ./__REPOSITORIO__
+      dockerfile: infra/backup/Dockerfile
+    profiles: ["tools"]
+    entrypoint: ["/usr/local/bin/pmps-restore"]
+    environment:
+      POSTGRES_HOST: "postgres"
+      POSTGRES_DB: "comunicacao_interna"
+      POSTGRES_USER: "pmps"
+      POSTGRES_PASSWORD: "__SENHA_BANCO__"
+      BACKUP_ENCRYPTION_PASSPHRASE: "__SEGREDO_BACKUP__"
+      BACKUP_FILE: ${BACKUP_FILE:-}
+      RESTORE_CONFIRMATION: ${RESTORE_CONFIRMATION:-}
+    volumes:
+      - uploads_data:/data/uploads
+      - ./backups:/backups:ro
+    networks:
+      - data
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 512m
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+networks:
+  edge:
+  app:
+    internal: true
+  data:
+    internal: true

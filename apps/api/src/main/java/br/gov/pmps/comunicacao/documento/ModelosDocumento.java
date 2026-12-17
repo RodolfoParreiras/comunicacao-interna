@@ -109,7 +109,15 @@ public final class ModelosDocumento {
             @JsonProperty("isRecipient") boolean destinatario,
             @JsonProperty("canSign") boolean podeAssinar,
             @JsonProperty("signedByCurrentUser") boolean assinadoPeloUsuario,
-            @JsonProperty("pendingSignatureRequest") boolean solicitacaoPendente) {
+            @JsonProperty("pendingSignatureRequest") boolean solicitacaoPendente,
+            @JsonProperty("canCancel") boolean podeCancelar) {
+    }
+
+    /** Dados do cancelamento de um documento enviado. */
+    public record Cancelamento(
+            @JsonProperty("cancelledAt") Instant canceladoEm,
+            @JsonProperty("cancelledByName") String nomeResponsavel,
+            @JsonProperty("reason") String motivo) {
     }
 
     public record InstituicaoEmitida(
@@ -149,7 +157,8 @@ public final class ModelosDocumento {
             @JsonProperty("replyTo") Referencia respostaA,
             @JsonProperty("signatureRequests") List<SolicitacaoAssinatura> solicitacoesAssinatura,
             @JsonProperty("viewer") VisaoUsuario visao,
-            @JsonProperty("issuedInstitution") InstituicaoEmitida instituicaoEmitida) {
+            @JsonProperty("issuedInstitution") InstituicaoEmitida instituicaoEmitida,
+            @JsonProperty("cancellation") Cancelamento cancelamento) {
 
         public DocumentoEstado estado() {
             return DocumentoEstado.doCodigo(status);
@@ -277,7 +286,8 @@ public final class ModelosDocumento {
             @JsonProperty("signerName") String nomeAssinante,
             @JsonProperty("signerJobTitle") String cargoAssinante,
             @JsonProperty("signedAt") Instant assinadoEm,
-            @JsonProperty("contentHash") String hashConteudo) {
+            @JsonProperty("contentHash") String hashConteudo,
+            @JsonProperty("documentCancelledAt") Instant documentoCanceladoEm) {
     }
 
     /** Instituição usada no cabeçalho do documento (vigente nos rascunhos, retratada no envio dos enviados). */

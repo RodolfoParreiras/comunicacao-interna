@@ -29,6 +29,12 @@ class SituacaoDocumentoTest {
     }
 
     @Test
+    void classificaDocumentoCanceladoAntesDeQualquerIndicador() {
+        assertThat(situacao("CANCELLED", ONTEM, true, false, false, true, false, false)).isEqualTo("CANCELLED");
+        assertThat(situacao("CANCELLED", null, false, true, true, true, false, false)).isEqualTo("CANCELLED");
+    }
+
+    @Test
     void classificaEnviadosERascunhos() {
         assertThat(situacao("SENT", null, false, true, false, true, false, false)).isEqualTo("SENT");
         assertThat(situacao("DRAFT", null, false, true, false, false, false, false)).isEqualTo("DRAFT");
@@ -59,7 +65,16 @@ class SituacaoDocumentoTest {
         assertThat(enviado.permiteImpressao()).isTrue();
         assertThat(enviado.enviar()).isSameAs(enviado);
 
-        assertThat(DocumentoEstado.doCodigo("CANCELLED").permiteImpressao()).isFalse();
+        assertThat(enviado.permiteCancelamento()).isTrue();
+        assertThat(rascunho.permiteCancelamento()).isFalse();
+
+        // O cancelado continua consultável e imprimível (com a marca de cancelamento), mas não volta a circular.
+        DocumentoEstado cancelado = DocumentoEstado.doCodigo("CANCELLED");
+        assertThat(cancelado.cancelado()).isTrue();
+        assertThat(cancelado.permiteImpressao()).isTrue();
+        assertThat(cancelado.permiteCancelamento()).isFalse();
+        assertThat(cancelado.recebidoPelosDestinatarios()).isFalse();
+        assertThat(cancelado.permiteEdicao()).isFalse();
         assertThat(DocumentoEstado.doCodigo("ARCHIVED").permiteEdicao()).isFalse();
     }
 

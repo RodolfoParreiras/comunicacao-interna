@@ -27,8 +27,8 @@ class CatalogoRbacSistemaTest {
     void defineUmaPermissaoPorFuncionalidadeSemPerfisOuPermissoesAmplas() {
         List<String> codigos = CatalogoRbacSistema.codigos();
         assertThat(new HashSet<>(codigos)).hasSameSizeAs(codigos);
-        assertThat(codigos).hasSize(15).doesNotContain("organization.manage", "access.manage", "system.configure", "attachment.manage",
-                "document.cancel", "reports.authorized");
+        assertThat(codigos).hasSize(16).contains("document.cancel").doesNotContain("organization.manage", "access.manage", "system.configure",
+                "attachment.manage", "reports.authorized");
         assertThat(CatalogoRbacSistema.CONFIGURACOES).allSatisfy(codigo -> assertThat(codigos).contains(codigo));
     }
 

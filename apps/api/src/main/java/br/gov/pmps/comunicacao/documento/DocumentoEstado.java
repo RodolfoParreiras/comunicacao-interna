@@ -34,6 +34,16 @@ public abstract class DocumentoEstado {
         return false;
     }
 
+    /** Documento enviado que foi cancelado pelo setor de origem: deixa de circular, mas nunca é apagado. */
+    public boolean cancelado() {
+        return false;
+    }
+
+    /** Somente documentos enviados (em circulação) podem ser cancelados. */
+    public boolean permiteCancelamento() {
+        return recebidoPelosDestinatarios();
+    }
+
     /** Transição do envio; estados que não admitem envio permanecem como estão. */
     public DocumentoEstado enviar() {
         return this;

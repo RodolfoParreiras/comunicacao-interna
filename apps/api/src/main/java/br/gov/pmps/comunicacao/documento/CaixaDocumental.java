@@ -28,7 +28,8 @@ public abstract class CaixaDocumental {
             "sent", new Enviados(),
             "drafts", new Rascunhos(),
             "signatures", new Assinaturas(),
-            "all", new Todos(List.of(new Entrada(), new Enviados(), new Rascunhos(), new Assinaturas())));
+            "cancelled", new Cancelados(),
+            "all", new Todos(List.of(new Entrada(), new Enviados(), new Rascunhos(), new Assinaturas(), new Cancelados())));
 
     public static CaixaDocumental doCodigo(String codigo) {
         CaixaDocumental caixa = CAIXAS.get(codigo);
@@ -93,6 +94,24 @@ public abstract class CaixaDocumental {
         }
     }
 
+    /** Documentos cancelados, visíveis a quem os via quando circulavam: o setor de origem e os destinatários. */
+    static final class Cancelados extends CaixaDocumental {
+        public String getCodigo() {
+            return "cancelled";
+        }
+
+        public String condicao() {
+            return "(d.status = 'CANCELLED' and ((d.origin_unit_id = :setor::uuid and (d.access_level <> 'CONFIDENTIAL' or d.created_by_user_id = :usuario::uuid))"
+                    + " or exists (select 1 from document_recipients dr where dr.document_id = d.id and "
+                    + "(dr.user_id = :usuario::uuid or (dr.user_id is null and dr.unit_id = :setor::uuid and d.access_level <> 'CONFIDENTIAL')))))";
+        }
+
+        @Override
+        public String colunaData() {
+            return "d.cancelled_at";
+        }
+    }
+
     static final class Todos extends CaixaDocumental {
         private final List<CaixaDocumental> caixas;
 
@@ -115,7 +134,7 @@ public abstract class CaixaDocumental {
      */
     public static String condicaoAcesso() {
         return "(" + new Rascunhos().condicao() + " or " + new Enviados().condicao() + " or " + new Entrada().condicao()
-                + " or (exists (select 1 from document_signature_requests sr where sr.document_id = d.id and sr.unit_id = :setor::uuid"
+                + " or " + new Cancelados().condicao() + " or (exists (select 1 from document_signature_requests sr where sr.document_id = d.id and sr.unit_id = :setor::uuid"
                 + " and ((sr.status = 'PENDING' and d.status = 'DRAFT') or sr.status = 'SIGNED')) and " + SETOR_GRAVAVEL + "))";
     }
 }

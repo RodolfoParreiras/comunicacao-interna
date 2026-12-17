@@ -15,6 +15,9 @@ public final class SituacaoDocumento {
 
     public static String calcular(Indicadores indicadores, Instant agora) {
         DocumentoEstado estado = DocumentoEstado.doCodigo(indicadores.status());
+        if (estado.cancelado()) {
+            return "CANCELLED";
+        }
         if (estado.permiteEdicao()) {
             if (indicadores.solicitadoAoSetor()) {
                 return "SIGNATURE_REQUESTED";

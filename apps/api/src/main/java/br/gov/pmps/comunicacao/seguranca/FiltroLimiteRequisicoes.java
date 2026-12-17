@@ -28,7 +28,8 @@ public class FiltroLimiteRequisicoes extends OncePerRequestFilter {
             new Rota("PUT", Pattern.compile("^/api/v1/organization/institution/crest$"), RegraLimite.BRASAO),
             new Rota("GET", Pattern.compile("^/api/v1/document-validation/[^/]+$"), RegraLimite.VALIDACAO_PUBLICA),
             new Rota("GET", Pattern.compile("^/api/v1/document-validation/[^/]+/qr$"), RegraLimite.QR_VALIDACAO),
-            new Rota("POST", Pattern.compile("^/api/v1/documents/[^/]+/sign$"), RegraLimite.ASSINATURA));
+            new Rota("POST", Pattern.compile("^/api/v1/documents/[^/]+/sign$"), RegraLimite.ASSINATURA),
+            new Rota("POST", Pattern.compile("^/api/v1/documents/[^/]+/cancel$"), RegraLimite.CANCELAMENTO));
 
     private final LimitadorRequisicoes limitador;
     private final RegraLimite regraGlobal;

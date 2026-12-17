@@ -34,6 +34,8 @@ public final class CatalogoRbacSistema {
                     "Assinar documentos com confirmação de senha.", true, false),
             new PermissaoSistema("document.send", "Documentos", "Enviar documentos",
                     "Enviar documentos assinados aos destinatários.", true, false),
+            new PermissaoSistema("document.cancel", "Documentos", "Cancelar documentos",
+                    "Cancelar documentos enviados pelo setor, com motivo e confirmação de senha. O documento não é apagado.", false, false),
             new PermissaoSistema("reports.unit", "Gestão", "Relatórios",
                     "Consultar e exportar os relatórios operacionais do setor.", false, false),
             new PermissaoSistema("audit.read", "Gestão", "Auditoria",

@@ -38,7 +38,8 @@ public class TratadorErros {
 
     @ExceptionHandler(FalhaNegocio.class)
     public ResponseEntity<Map<String, Object>> falhaNegocio(FalhaNegocio falha) {
-        return ResponseEntity.status(status(falha.getTipo())).body(Map.of("error", falha.getMessage()));
+        return ResponseEntity.status(status(falha.getTipo())).body(falha.getCodigo() == null ? Map.<String, Object>of("error", falha.getMessage())
+                : Map.<String, Object>of("error", falha.getMessage(), "code", falha.getCodigo()));
     }
 
     static int status(FalhaNegocio.Tipo tipo) {

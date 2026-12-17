@@ -119,8 +119,9 @@ async function executar<T>(path: string, options: RequestOptions): Promise<T> {
   }
   if (!response.ok) {
     const corpo = await response.json().catch(() => ({})) as { error?: string; code?: string };
-    // 401 fora das rotas de autenticação significa sessão encerrada ou expirada.
-    if (response.status === 401 && !path.startsWith('/v1/auth/')) window.dispatchEvent(new Event(SESSAO_EXPIRADA));
+    // 401 fora das rotas de autenticação significa sessão encerrada ou expirada — exceto a senha de confirmação
+    // incorreta (assinar, cancelar), em que a sessão continua válida.
+    if (response.status === 401 && !path.startsWith('/v1/auth/') && corpo.code !== 'REAUTHENTICATION_FAILED') window.dispatchEvent(new Event(SESSAO_EXPIRADA));
     // Nova versão do termo de consentimento publicada durante a sessão: a aplicação recarrega a sessão e pede o aceite.
     if (response.status === 403 && corpo.code === 'CONSENT_REQUIRED') window.dispatchEvent(new Event(TERMO_PENDENTE));
     throw new ApiError(response.status, corpo.error ?? 'Não foi possível concluir a operação.', corpo.code);

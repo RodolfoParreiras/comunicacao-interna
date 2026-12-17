@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 
 class SetorApenasLeituraTest {
 
-    private static final List<String> TODAS = List.of("audit.read", "document.create", "document.read",
+    private static final List<String> TODAS = List.of("audit.read", "document.cancel", "document.create", "document.read",
             "document.respond", "document.send", "document.sign", "reports.unit", "users.manage");
 
     @Test

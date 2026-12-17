@@ -23,14 +23,14 @@ class GeradorPdfDocumentoTest {
 
     private static final InstituicaoDocumento INSTITUICAO = InstituicaoDocumento.padrao();
     static final RodapeDocumento RODAPE = new RodapeDocumento("Rua Direita, 100 - Centro - Paraíba do Sul/RJ - CEP 25850-000", "(24) 2263-0000");
-    private static final VisaoUsuario VISAO = new VisaoUsuario(false, false, false, false, false);
+    private static final VisaoUsuario VISAO = new VisaoUsuario(false, false, false, false, false, false);
 
     static DetalheDocumento detalhe(String conteudo, List<AssinaturaRegistrada> assinaturas, boolean enviarTodos, List<Destinatario> destinatarios) {
         Instant data = Instant.parse("2026-08-28T12:00:00Z");
         return new DetalheDocumento(UUID.randomUUID().toString(), UUID.randomUUID().toString(), "1/2026", "Solicitação de providências", conteudo, 1,
                 "SENT", "INTERNAL", null, enviarTodos, UUID.randomUUID().toString(), "Setor de Homologação", "Secretaria de Tecnologia", "STI",
                 UUID.randomUUID().toString(), "Rodolfo Souza da Silva Parreiras", "Analista de Sistemas", "Memorando", data, data, destinatarios,
-                assinaturas, List.of(), List.of(), false, List.of(), null, List.of(), VISAO, null);
+                assinaturas, List.of(), List.of(), false, List.of(), null, List.of(), VISAO, null, null);
     }
 
     private static Destinatario destinatario(String setor) {
@@ -88,6 +88,28 @@ class GeradorPdfDocumentoTest {
                 String texto = extrator.getTextFromPage(pagina);
                 assertThat(texto).contains("Rua Direita, 100 - Centro - Paraíba do Sul/RJ - CEP 25850-000", "Telefone: (24) 2263-0000",
                         "Página " + pagina + " de " + leitor.getNumberOfPages());
+            }
+        }
+    }
+
+    @Test
+    void marcaODocumentoCanceladoComMotivoEMarcaDaguaEmTodasAsPaginas() throws Exception {
+        String paragrafos = IntStream.rangeClosed(1, 45).mapToObj(indice -> "<p>Parágrafo " + indice + " do documento cancelado.</p>")
+                .collect(Collectors.joining());
+        DetalheDocumento base = detalhe(paragrafos, List.of(), false, List.of(destinatario("Destino")));
+        DetalheDocumento cancelado = new DetalheDocumento(base.id(), base.tipoDocumentalId(), base.numero(), base.assunto(), base.conteudo(),
+                base.versao(), "CANCELLED", base.nivelAcesso(), base.prazo(), base.enviarTodos(), base.setorOrigemId(), base.nomeSetorOrigem(),
+                base.nomeSecretariaOrigem(), base.siglaOrigem(), base.elaboradorId(), base.nomeElaborador(), base.cargoElaborador(), base.nomeTipo(),
+                base.enviadoEm(), base.atualizadoEm(), base.destinatarios(), base.assinaturas(), base.anexos(), base.ciencias(), false, base.respostas(),
+                null, base.solicitacoesAssinatura(), VISAO, null,
+                new ModelosDocumento.Cancelamento(Instant.parse("2026-12-17T15:00:00Z"), "Rodolfo Parreiras", "Memorando enviado apenas para teste."));
+        byte[] pdf = GeradorPdfDocumento.gerar(cancelado, INSTITUICAO, RODAPE, null, "http://localhost:8888");
+        try (PdfReader leitor = new PdfReader(pdf)) {
+            PdfTextExtractor extrator = new PdfTextExtractor(leitor);
+            assertThat(extrator.getTextFromPage(1)).contains("DOCUMENTO CANCELADO em", "por Rodolfo Parreiras", "Motivo: Memorando enviado apenas para teste.");
+            assertThat(leitor.getNumberOfPages()).isGreaterThan(1);
+            for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+                assertThat(extrator.getTextFromPage(pagina)).contains("CANCELADO");
             }
         }
     }

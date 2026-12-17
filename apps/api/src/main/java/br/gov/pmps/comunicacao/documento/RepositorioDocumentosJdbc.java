@@ -34,6 +34,7 @@ import br.gov.pmps.comunicacao.documento.IntegridadeAssinatura.ConteudoAssinado;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Anexo;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.AnexoArmazenado;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Assinado;
+import br.gov.pmps.comunicacao.documento.ModelosDocumento.Cancelamento;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.AssinaturaPendente;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.AssinaturaRegistrada;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Ciencia;
@@ -552,6 +553,45 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
         });
     }
 
+    // ---------------------------------------------------------------- cancelamento
+
+    /**
+     * Cancela um documento enviado pelo setor ativo. O documento não é apagado: muda para CANCELLED com data, responsável e
+     * motivo, sai das caixas de entrada e de enviados e o número reservado não é reaproveitado.
+     */
+    @Override
+    public void cancelar(String id, String motivo, Ator ator) {
+        transacao.executeWithoutResult(estado -> {
+            record Documento(String status, String numero) {
+            }
+            Documento documento = sql("""
+                    select d.status::text as status, d.document_number from documents d
+                    where d.id = :id::uuid and d.origin_unit_id = :setor::uuid
+                      and (d.access_level <> 'CONFIDENTIAL' or d.created_by_user_id = :usuario::uuid)
+                    for update
+                    """, ator)
+                    .param("id", id)
+                    .query((l, n) -> new Documento(l.getString("status"), l.getString("document_number")))
+                    .optional()
+                    .orElseThrow(() -> FalhaNegocio.naoEncontrado(NAO_ENCONTRADO));
+            if (!DocumentoEstado.doCodigo(documento.status()).permiteCancelamento()) {
+                throw FalhaNegocio.conflito("Somente documentos enviados podem ser cancelados.");
+            }
+            Instant agora = Tempo.agora();
+            sql("""
+                    update documents set status = 'CANCELLED', cancelled_at = :agora, cancelled_by_user_id = :usuario::uuid,
+                        cancellation_reason = :motivo, updated_at = :agora
+                    where id = :id::uuid
+                    """, ator)
+                    .param("id", id)
+                    .param("agora", Tempo.sql(agora))
+                    .param("motivo", motivo)
+                    .update();
+            auditoria.registrar(ator, "DOCUMENT_CANCELLED", "document", id,
+                    Mapas.de("documentNumber", documento.numero(), "reason", motivo, "cancelledAt", Tempo.iso(agora)));
+        });
+    }
+
     // ---------------------------------------------------------------- recebimento
 
     @Override
@@ -658,13 +698,14 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
     public ValidacaoAssinatura validarAssinatura(String codigo) {
         record Assinatura(String codigo, String assinanteId, String nome, String cargo, Instant assinadoEm, Instant revogadoEm, String hash,
                 String prova, String documentoId, String tipoId, String numero, String retrato, String assunto, Instant prazo, boolean todos,
-                String nivel, String origemId, String versaoId, String conteudo, String nomeTipo, String nomeSetor, String nomeSecretaria) {
+                String nivel, String origemId, String versaoId, String conteudo, String nomeTipo, String nomeSetor, String nomeSecretaria,
+                Instant canceladoEm) {
         }
         Assinatura a = banco.sql("""
                 select ds.validation_code, ds.signer_user_id, ds.signer_name, ds.signer_job_title, ds.signed_at, ds.revoked_at, ds.content_hash,
                        ds.signature_proof, d.id as document_id, d.document_type_id, d.document_number, d.issued_snapshot::text as issued_snapshot,
                        d.subject, d.deadline, d.send_to_all_units, d.access_level::text as access_level, d.origin_unit_id, dv.id as version_id,
-                       dv.content, dt.name as type_name, u.name as unit_name, s.name as secretariat_name
+                       dv.content, dt.name as type_name, u.name as unit_name, s.name as secretariat_name, d.cancelled_at
                 from document_signatures ds
                 inner join documents d on ds.document_id = d.id
                 inner join document_versions dv on ds.document_version_id = dv.id
@@ -678,7 +719,7 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
                         l.getString("signature_proof"), l.getString("document_id"), l.getString("document_type_id"), l.getString("document_number"),
                         l.getString("issued_snapshot"), l.getString("subject"), ler(l, "deadline"), l.getBoolean("send_to_all_units"),
                         l.getString("access_level"), l.getString("origin_unit_id"), l.getString("version_id"), l.getString("content"),
-                        l.getString("type_name"), l.getString("unit_name"), l.getString("secretariat_name")))
+                        l.getString("type_name"), l.getString("unit_name"), l.getString("secretariat_name"), ler(l, "cancelled_at")))
                 .optional()
                 .orElse(null);
         if (a == null) {
@@ -699,7 +740,7 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
         return new ValidacaoAssinatura(a.revogadoEm() == null && integra && provaValida, a.codigo(), a.numero(),
                 retrato != null ? retrato.nomeTipo() : a.nomeTipo(),
                 retrato != null ? retrato.nomeSecretariaOrigem() + " / " + retrato.nomeSetorOrigem() : a.nomeSecretaria() + " / " + a.nomeSetor(),
-                a.nome(), a.cargo(), a.assinadoEm(), a.hash());
+                a.nome(), a.cargo(), a.assinadoEm(), a.hash(), a.canceladoEm());
     }
 
     // ---------------------------------------------------------------- listagem
@@ -796,25 +837,29 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
     public DetalheDocumento obterPorId(String id, Ator ator) {
         record Linha(String id, String tipoId, String numero, String assunto, String status, String nivel, Instant prazo, boolean todos,
                 String origemId, String nomeSetor, String nomeSecretaria, String sigla, String elaboradorId, String nomeElaborador,
-                String cargoElaborador, String nomeTipo, Instant enviadoEm, Instant atualizadoEm, String retrato) {
+                String cargoElaborador, String nomeTipo, Instant enviadoEm, Instant atualizadoEm, String retrato, Instant canceladoEm,
+                String nomeResponsavelCancelamento, String motivoCancelamento) {
         }
         Linha linha = sql("""
                 select d.id, d.document_type_id, d.document_number, d.subject, d.status::text as status, d.access_level::text as access_level,
                        d.deadline, d.send_to_all_units, d.origin_unit_id, u.name as unit_name, s.name as secretariat_name,
                        coalesce(d.origin_acronym, u.acronym) as origin_acronym, d.created_by_user_id, us.name as created_by_name,
-                       us.job_title as created_by_job_title, dt.name as type_name, d.sent_at, d.updated_at, d.issued_snapshot::text as issued_snapshot
+                       us.job_title as created_by_job_title, dt.name as type_name, d.sent_at, d.updated_at, d.issued_snapshot::text as issued_snapshot,
+                       d.cancelled_at, d.cancellation_reason, cu.name as cancelled_by_name
                 from documents d
                 inner join document_types dt on d.document_type_id = dt.id
                 inner join units u on d.origin_unit_id = u.id
                 inner join secretariats s on u.secretariat_id = s.id
                 inner join users us on d.created_by_user_id = us.id
+                left join users cu on d.cancelled_by_user_id = cu.id
                 where d.id = :id::uuid and """ + " " + CaixaDocumental.condicaoAcesso() + " limit 1", ator)
                 .param("id", id)
                 .query((l, n) -> new Linha(l.getString("id"), l.getString("document_type_id"), l.getString("document_number"), l.getString("subject"),
                         l.getString("status"), l.getString("access_level"), ler(l, "deadline"), l.getBoolean("send_to_all_units"),
                         l.getString("origin_unit_id"), l.getString("unit_name"), l.getString("secretariat_name"), l.getString("origin_acronym"),
                         l.getString("created_by_user_id"), l.getString("created_by_name"), l.getString("created_by_job_title"),
-                        l.getString("type_name"), ler(l, "sent_at"), ler(l, "updated_at"), l.getString("issued_snapshot")))
+                        l.getString("type_name"), ler(l, "sent_at"), ler(l, "updated_at"), l.getString("issued_snapshot"), ler(l, "cancelled_at"),
+                        l.getString("cancelled_by_name"), l.getString("cancellation_reason")))
                 .optional()
                 .orElseThrow(() -> FalhaNegocio.naoEncontrado(NAO_ENCONTRADO));
         if (SituacaoDocumento.registraVisualizacao(linha.status(), linha.origemId(), ator.setorId())) {
@@ -878,7 +923,7 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
                 .list();
         List<Resposta> respostas = idsRespostas.isEmpty() ? List.of() : sql("""
                 select d.id, d.document_number, d.subject, d.status::text as status, d.sent_at from documents d
-                where d.id::text in (:ids) and (d.status = 'SENT' or (d.origin_unit_id = :setor::uuid and d.created_by_user_id = :usuario::uuid))
+                where d.id::text in (:ids) and (d.status in ('SENT', 'CANCELLED') or (d.origin_unit_id = :setor::uuid and d.created_by_user_id = :usuario::uuid))
                 order by d.created_at
                 """, ator).param("ids", idsRespostas)
                 .query((l, n) -> new Resposta(l.getString("id"), l.getString("document_number"), l.getString("subject"), l.getString("status"),
@@ -897,7 +942,10 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
         boolean destinatario = estado.recebidoPelosDestinatarios() && destinatarios.stream()
                 .anyMatch(d -> ator.usuarioId().equals(d.usuarioId()) || (d.usuarioId() == null && d.setorId().equals(ator.setorId())));
         VisaoUsuario visao = new VisaoUsuario(elaborador, destinatario,
-                estado.permiteAssinatura() && !assinadoPeloUsuario && (elaborador || solicitacaoPendente), assinadoPeloUsuario, solicitacaoPendente);
+                estado.permiteAssinatura() && !assinadoPeloUsuario && (elaborador || solicitacaoPendente), assinadoPeloUsuario, solicitacaoPendente,
+                estado.permiteCancelamento() && linha.origemId().equals(ator.setorId()));
+        Cancelamento cancelamento = linha.canceladoEm() == null ? null
+                : new Cancelamento(linha.canceladoEm(), linha.nomeResponsavelCancelamento(), linha.motivoCancelamento());
         // A lista completa de solicitações interessa apenas ao setor de origem; o setor convidado vê somente as assinaturas.
         List<SolicitacaoAssinatura> solicitacoesVisiveis = linha.origemId().equals(ator.setorId()) ? solicitacoes : List.of();
 
@@ -928,7 +976,7 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
                 retrato != null ? retrato.nomeTipo() : linha.nomeTipo(),
                 linha.enviadoEm(), linha.atualizadoEm(), destinatariosExibidos, assinaturasExibidas, anexos, ciencias,
                 ciencias.stream().anyMatch(c -> c.usuarioId().equals(ator.usuarioId())), respostas, respostaA, solicitacoesVisiveis, visao,
-                instituicaoEmitida);
+                instituicaoEmitida, cancelamento);
     }
 
     private void registrarVisualizacao(String documentoId, Ator ator) {

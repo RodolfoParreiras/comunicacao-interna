@@ -4,7 +4,7 @@
 // validador de autenticidade (#validar/CÓDIGO), usado pelos QR Codes dos documentos já emitidos.
 
 export type View = 'home' | 'settings' | 'documents' | 'newDocument' | 'reports' | 'audit';
-export type Box = 'inbox' | 'sent' | 'drafts' | 'signatures' | 'all';
+export type Box = 'inbox' | 'sent' | 'drafts' | 'signatures' | 'cancelled' | 'all';
 export type QuickFilter = 'unread' | 'awaitingAcknowledgement' | 'dueSoon' | 'overdue';
 export type Module = 'general' | 'secretariats' | 'units' | 'users' | 'documentTypes' | 'consentTerms';
 
@@ -19,7 +19,7 @@ export interface NavigationState {
 
 const MARCA = 'pmps.navegacao';
 const views: readonly View[] = ['home', 'settings', 'documents', 'newDocument', 'reports', 'audit'];
-const boxes: readonly Box[] = ['inbox', 'sent', 'drafts', 'signatures', 'all'];
+const boxes: readonly Box[] = ['inbox', 'sent', 'drafts', 'signatures', 'cancelled', 'all'];
 const filters: readonly QuickFilter[] = ['unread', 'awaitingAcknowledgement', 'dueSoon', 'overdue'];
 const modules: readonly Module[] = ['general', 'secretariats', 'units', 'users', 'documentTypes', 'consentTerms'];
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

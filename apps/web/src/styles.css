@@ -1219,3 +1219,18 @@ em.read-only-badge { font-style: normal; }
   .table-toolbar .page-size-field select { display: flex; align-items: center; padding-right: 0.8rem; }
 }
 .table-toolbar .module-search input { min-height: 44px; border-radius: 10px; }
+
+/* Cancelamento de documento */
+.document-cancelled-note { display: grid; gap: 0.2rem; margin: 0 0 1rem; padding: 0.7rem 0.85rem; border-left: 3px solid #b91c1c; border-radius: 6px; background: #fef2f2; }
+.document-cancelled-note strong { color: #991b1b; font-size: 0.84rem; }
+.document-cancelled-note span { color: #7f1d1d; font-size: 0.8rem; overflow-wrap: anywhere; }
+.official-document-preview.cancelled { position: relative; overflow: hidden; }
+.official-document-preview.cancelled::after { position: absolute; top: 42%; left: 50%; content: 'CANCELADO'; color: #b91c1c; font-family: Arial, sans-serif; font-size: clamp(3rem, 11vw, 6.5rem); font-weight: 800; letter-spacing: 0.08em; opacity: 0.14; pointer-events: none; transform: translate(-50%, -50%) rotate(-35deg); white-space: nowrap; }
+.document-actions > button.danger-action { background: #b91c1c; color: white; }
+.document-actions > button.danger-action:hover:not(:disabled) { background: #991b1b; }
+.confirmation-symbol.danger { background: #fee2e2; color: #b91c1c; }
+.cancel-document-dialog { width: min(100%, 520px); }
+.cancel-document-dialog textarea { width: 100%; min-height: 84px; resize: vertical; border: 1px solid #bdc9d7; border-radius: 8px; padding: 0.65rem 0.72rem; color: #172033; font: inherit; font-weight: 400; }
+.cancel-document-dialog textarea:focus { outline: 3px solid #2563eb20; border-color: #2563eb; }
+.cancel-document-dialog form > footer .danger-action { background: #b91c1c; color: white; }
+.cancel-document-dialog.signature-password-dialog form > footer button.danger-action:hover:not(:disabled) { background: #991b1b; }

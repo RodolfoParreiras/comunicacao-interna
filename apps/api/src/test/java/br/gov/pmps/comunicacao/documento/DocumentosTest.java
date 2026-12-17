@@ -61,6 +61,7 @@ class DocumentosTest {
     private final AtomicReference<String> respondido = new AtomicReference<>();
     private final AtomicReference<List<String>> solicitados = new AtomicReference<>();
     private final AtomicReference<String> cancelada = new AtomicReference<>();
+    private final AtomicReference<String> documentoCancelado = new AtomicReference<>();
     private final AtomicReference<EventoAutenticacao> eventoNegado = new AtomicReference<>();
     private String statusDetalhe;
 
@@ -74,7 +75,7 @@ class DocumentosTest {
         return new DetalheDocumento(UUID.randomUUID().toString(), TIPO, enviadoDetalhe ? "1/2026" : null, "Teste", "", 1, statusDetalhe, "INTERNAL",
                 null, false, SETOR, "Setor", "Secretaria", "SET", USUARIO, "Administrador", "Administrador", "Comunicação Interna",
                 enviadoDetalhe ? Instant.parse("2026-08-28T12:00:00Z") : null, Instant.now(), List.of(), List.of(), List.of(), List.of(), false,
-                List.of(), null, List.of(), new VisaoUsuario(true, false, true, false, false), null);
+                List.of(), null, List.of(), new VisaoUsuario(true, false, true, false, false, false), null, null);
     }
 
     private RepositorioDocumentos repositorio() {
@@ -89,6 +90,7 @@ class DocumentosTest {
                     solicitados.set(setores);
                     return new Identificadores(setores.stream().map(setor -> UUID.randomUUID().toString()).toList());
                 })
+                .quando("cancelar", a -> { documentoCancelado.set(a[0] + "|" + a[1]); return null; })
                 .quando("cancelarSolicitacaoAssinatura", a -> { cancelada.set(a[0] + ":" + a[1]); return null; })
                 .quando("registrarCiencia", a -> { ciente.set((String) a[0]); return new Cientificado(Instant.parse("2026-08-31T12:00:00Z")); })
                 .quando("criarResposta", a -> { respondido.set((String) a[0]); return new Identificador(UUID.randomUUID().toString()); })
@@ -98,7 +100,7 @@ class DocumentosTest {
                 .quando("obterAnexo", a -> new AnexoArmazenado("arquivo.pdf", "arquivo.pdf", "application/pdf", 100))
                 .quando("validarAssinatura", a -> "ABCDEF1234567890".equals(a[0]) ? new ValidacaoAssinatura(true, (String) a[0], "1/2026",
                         "Comunicação Interna", "Secretaria / Setor", "Administrador", "Administrador", Instant.parse("2026-08-28T12:00:00Z"),
-                        "a".repeat(64)) : null)
+                        "a".repeat(64), null) : null)
                 .quando("listar", a -> {
                     FiltrosListagem recebidos = (FiltrosListagem) a[0];
                     filtros.set(recebidos);
@@ -252,8 +254,39 @@ class DocumentosTest {
                 Map.of("password", "SenhaIncorreta")));
         assertThat(resposta.getStatus()).isEqualTo(401);
         assertThat(AplicacaoTeste.json(resposta).get("error").asText()).isEqualTo("Não foi possível confirmar sua identidade.");
+        // Senha de confirmação errada não encerra a sessão: o código permite à interface manter o usuário conectado.
+        assertThat(AplicacaoTeste.json(resposta).get("code").asText()).isEqualTo("REAUTHENTICATION_FAILED");
         assertThat(eventoNegado.get().tipo()).isEqualTo(TipoEventoAutenticacao.ACESSO_NEGADO);
         assertThat(eventoNegado.get().metadados()).containsEntry("permission", "document.sign").containsEntry("reason", "REAUTHENTICATION_FAILED");
+    }
+
+    @Test
+    void cancelaDocumentoEnviadoSomenteComPermissaoMotivoESenhaConfirmada() throws Exception {
+        String id = UUID.randomUUID().toString();
+        Map<String, Object> corpo = Map.of("reason", "Memorando enviado apenas para teste.", "password", "SenhaCorreta@123!");
+        assertThat(executar(aplicacao("document.read", "document.send"), mutacao(post("/api/v1/documents/" + id + "/cancel"), corpo)).getStatus())
+                .isEqualTo(403);
+        MockMvc app = aplicacao("document.cancel");
+        assertThat(executar(app, mutacao(post("/api/v1/documents/" + id + "/cancel"), Map.of("reason", "curto", "password", "SenhaCorreta@123!")))
+                .getStatus()).isEqualTo(400);
+        assertThat(executar(app, mutacao(post("/api/v1/documents/" + id + "/cancel"), Map.of("reason", "Memorando enviado apenas para teste.")))
+                .getStatus()).isEqualTo(400);
+        assertThat(documentoCancelado.get()).isNull();
+
+        MockHttpServletResponse senhaIncorreta = executar(app, mutacao(post("/api/v1/documents/" + id + "/cancel"),
+                Map.of("reason", "Memorando enviado apenas para teste.", "password", "SenhaIncorreta")));
+        assertThat(senhaIncorreta.getStatus()).isEqualTo(401);
+        assertThat(eventoNegado.get().metadados()).containsEntry("permission", "document.cancel");
+        assertThat(documentoCancelado.get()).isNull();
+
+        assertThat(executar(app, mutacao(post("/api/v1/documents/" + id + "/cancel"), corpo)).getStatus()).isEqualTo(204);
+        assertThat(documentoCancelado.get()).isEqualTo(id + "|Memorando enviado apenas para teste.");
+    }
+
+    @Test
+    void listaACaixaDeCancelados() throws Exception {
+        assertThat(executar(aplicacao("document.read"), sessao(get("/api/v1/documents?box=cancelled"))).getStatus()).isEqualTo(200);
+        assertThat(filtros.get().caixa()).isEqualTo("cancelled");
     }
 
     @Test

@@ -40,6 +40,9 @@ public interface RepositorioDocumentos {
 
     void cancelarSolicitacaoAssinatura(String id, String solicitacaoId, Ator ator);
 
+    /** Cancela um documento enviado pelo setor ativo, sem apagá-lo. */
+    void cancelar(String id, String motivo, Ator ator);
+
     Cientificado registrarCiencia(String id, Ator ator);
 
     Identificador criarResposta(String id, Ator ator);

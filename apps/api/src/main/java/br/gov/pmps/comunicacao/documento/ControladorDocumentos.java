@@ -85,7 +85,7 @@ public class ControladorDocumentos {
             String inicio = Validacao.texto(consulta.get("dateFrom")).opcional().data().valor();
             String fim = Validacao.texto(consulta.get("dateTo")).opcional().data().valor();
             return new ConsultaDocumentos(
-                    Validacao.texto(consulta.get("box")).opcional().entre(Set.of("inbox", "sent", "drafts", "signatures", "all")).padraoSeAusente("inbox").valor(),
+                    Validacao.texto(consulta.get("box")).opcional().entre(Set.of("inbox", "sent", "drafts", "signatures", "cancelled", "all")).padraoSeAusente("inbox").valor(),
                     Validacao.texto(consulta.get("query")).opcional().aparar().maximo(200).valor(),
                     Validacao.texto(consulta.get("bodyQuery")).opcional().aparar().maximo(500).valor(),
                     Validacao.texto(consulta.get("documentTypeId")).opcional().uuid().valor(),
@@ -271,6 +271,20 @@ public class ControladorDocumentos {
             return Validacao.texto(Validacao.objeto(corpo, "password"), "password").tamanho(1, 128).valor();
         }, "Documento ou credencial inválida.");
         return documentos.assinar(id, senha, agenteUsuario(requisicao), ator);
+    }
+
+    @PostMapping(path = "/documents/{id}/cancel", consumes = JSON)
+    public ResponseEntity<Void> cancelar(@PathVariable String id, @RequestBody(required = false) JsonNode corpo, HttpServletRequest requisicao) {
+        acesso.exigirOrigem(requisicao);
+        Ator ator = acesso.exigirAtor(requisicao, "document.cancel");
+        String[] dados = Validacao.validar(() -> {
+            Validacao.uuid(id);
+            JsonNode objeto = Validacao.objeto(corpo, "reason", "password");
+            return new String[] { Validacao.texto(objeto, "reason").aparar().tamanho(10, 500).valor(),
+                    Validacao.texto(objeto, "password").tamanho(1, 128).valor() };
+        }, "Informe o motivo do cancelamento (10 a 500 caracteres) e sua senha.");
+        documentos.cancelar(id, dados[0], dados[1], agenteUsuario(requisicao), ator);
+        return ResponseEntity.noContent().build();
     }
 
     // ---------------------------------------------------------------- leitura da entrada

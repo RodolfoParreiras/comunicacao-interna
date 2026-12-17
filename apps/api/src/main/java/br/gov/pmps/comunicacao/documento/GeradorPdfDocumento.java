@@ -22,6 +22,7 @@ import org.openpdf.text.Rectangle;
 import org.openpdf.text.pdf.BaseFont;
 import org.openpdf.text.pdf.ColumnText;
 import org.openpdf.text.pdf.PdfContentByte;
+import org.openpdf.text.pdf.PdfGState;
 import org.openpdf.text.pdf.PdfPCell;
 import org.openpdf.text.pdf.PdfPTable;
 import org.openpdf.text.pdf.PdfPageEventHelper;
@@ -50,6 +51,7 @@ public final class GeradorPdfDocumento {
     private static final Color APOIO = Color.decode("#475569");
     private static final Color DISCRETO = Color.decode("#64748b");
     private static final Color LINHA = Color.decode("#94a3b8");
+    private static final Color CANCELADO = Color.decode("#b91c1c");
 
     private record Fontes(BaseFont regular, BaseFont negrito, BaseFont italico, BaseFont negritoItalico) {
 
@@ -81,6 +83,9 @@ public final class GeradorPdfDocumento {
             documento.addSubject(detalhe.nomeTipo() + " " + (detalhe.numero() != null ? detalhe.numero() : "Rascunho"));
             documento.open();
 
+            if (detalhe.cancelamento() != null) {
+                documento.add(faixaCancelamento(detalhe, fontes));
+            }
             String identificacao = detalhe.nomeTipo().toUpperCase(Locale.ROOT) + " - Nº " + (detalhe.numero() != null ? detalhe.numero() : "RASCUNHO")
                     + (detalhe.siglaOrigem() != null ? "  " + detalhe.siglaOrigem() : "");
             documento.add(paragrafo(new Phrase(identificacao, fontes.fonte(fontes.negrito(), 10, TITULO)), Element.ALIGN_LEFT, 0, 0));
@@ -125,7 +130,7 @@ public final class GeradorPdfDocumento {
                 documento.add(quadroValidacao(validas.get(0).codigoValidacao(), urlBaseValidacao, fontes));
             }
             documento.close();
-            return paginar(conteudo.toByteArray(), instituicao.razaoSocial(), rodape, fontes);
+            return paginar(conteudo.toByteArray(), instituicao.razaoSocial(), rodape, fontes, detalhe.cancelamento() != null);
         } catch (DocumentException | IOException erro) {
             throw new IllegalStateException("Não foi possível gerar o PDF do documento.", erro);
         }
@@ -139,6 +144,27 @@ public final class GeradorPdfDocumento {
         return detalhe.destinatarios().stream()
                 .map(d -> d.nomeUsuario() != null ? d.nomeUsuario() + " - " + d.nomeSetor() : d.nomeSetor())
                 .collect(Collectors.joining("; "));
+    }
+
+    /** Aviso no topo da primeira página de um documento cancelado, com data, responsável e motivo. */
+    private static PdfPTable faixaCancelamento(DetalheDocumento detalhe, Fontes fontes) {
+        Paragraph texto = new Paragraph();
+        texto.setLeading(12);
+        texto.add(new Chunk("DOCUMENTO CANCELADO em " + Tempo.dataHora(detalhe.cancelamento().canceladoEm())
+                + (detalhe.cancelamento().nomeResponsavel() != null ? " por " + detalhe.cancelamento().nomeResponsavel() : "") + "\n",
+                fontes.fonte(fontes.negrito(), 9.5f, CANCELADO)));
+        texto.add(new Chunk("Motivo: " + detalhe.cancelamento().motivo(), fontes.fonte(fontes.regular(), 9, CANCELADO)));
+        PdfPCell celula = new PdfPCell();
+        celula.addElement(texto);
+        celula.setBorderColor(CANCELADO);
+        celula.setBorderWidth(1);
+        celula.setPadding(7);
+        celula.setPaddingTop(3);
+        PdfPTable quadro = new PdfPTable(1);
+        quadro.setWidthPercentage(100);
+        quadro.setSpacingAfter(12);
+        quadro.addCell(celula);
+        return quadro;
     }
 
     private static Paragraph paragrafo(Phrase frase, int alinhamento, float antes, float depois) {
@@ -229,13 +255,16 @@ public final class GeradorPdfDocumento {
      * Rodapé de todas as páginas: linha separadora, endereço (secretaria ou prefeitura), telefone e paginação.
      * Fica abaixo da margem inferior (72 pt), sem invadir o conteúdo.
      */
-    private static byte[] paginar(byte[] pdf, String razaoSocial, RodapeDocumento rodape, Fontes fontes) throws IOException, DocumentException {
+    private static byte[] paginar(byte[] pdf, String razaoSocial, RodapeDocumento rodape, Fontes fontes, boolean cancelado) throws IOException, DocumentException {
         PdfReader leitor = new PdfReader(pdf);
         ByteArrayOutputStream saida = new ByteArrayOutputStream();
         PdfStamper carimbo = new PdfStamper(leitor, saida);
         int total = leitor.getNumberOfPages();
         for (int pagina = 1; pagina <= total; pagina++) {
             PdfContentByte camada = carimbo.getOverContent(pagina);
+            if (cancelado) {
+                marcaCancelado(camada, leitor.getPageSize(pagina), fontes);
+            }
             Paragraph texto = new Paragraph();
             texto.setAlignment(Element.ALIGN_CENTER);
             texto.setLeading(9);
@@ -261,6 +290,20 @@ public final class GeradorPdfDocumento {
         carimbo.close();
         leitor.close();
         return saida.toByteArray();
+    }
+
+    /** Marca d'água diagonal e translúcida "CANCELADO" no centro da página. */
+    private static void marcaCancelado(PdfContentByte camada, Rectangle pagina, Fontes fontes) {
+        PdfGState transparencia = new PdfGState();
+        transparencia.setFillOpacity(0.16f);
+        camada.saveState();
+        camada.setGState(transparencia);
+        camada.beginText();
+        camada.setColorFill(CANCELADO);
+        camada.setFontAndSize(fontes.negrito(), 92);
+        camada.showTextAligned(Element.ALIGN_CENTER, "CANCELADO", pagina.getWidth() / 2, pagina.getHeight() / 2, 45);
+        camada.endText();
+        camada.restoreState();
     }
 
     private static Fontes carregarFontes() throws IOException, DocumentException {

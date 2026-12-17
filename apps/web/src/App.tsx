@@ -437,6 +437,7 @@ function Dashboard({ session, branding, onLogout, onSwitchUnit }: { session: Ses
     { box: 'sent', label: 'Enviados', icon: 'send', count: undefined, highlight: false },
     { box: 'drafts', label: 'Rascunhos', icon: 'draft', count: dashboard?.drafts, highlight: false },
     { box: 'signatures', label: 'Para assinar', icon: 'sign', count: dashboard?.awaitingSignature, highlight: true },
+    { box: 'cancelled', label: 'Cancelados', icon: 'ban', count: undefined, highlight: false },
   ];
   return (
     <div className={`app-layout ${menuOpen ? 'nav-open' : ''} ${!compactViewport && sidebarHidden ? 'sidebar-hidden' : ''}`}>
@@ -445,7 +446,7 @@ function Dashboard({ session, branding, onLogout, onSwitchUnit }: { session: Ses
         {canCreateDocuments && <button type="button" className="sidebar-new" onClick={() => openDocumentEditor()}><Icon name="plus" />Novo documento</button>}
         <nav className="sidebar-nav" aria-label="Navegação principal">
           <button type="button" className="sidebar-link" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" /><span>Início</span></button>
-          {canReadDocuments && <><p className="sidebar-label">Documentos</p>{boxLinks.filter((item) => !readOnlyUnit || item.box === 'inbox' || item.box === 'sent').map((item) => <button type="button" className="sidebar-link" key={item.box} aria-current={view === 'documents' && documentBox === item.box ? 'page' : undefined} onClick={() => openDocumentBox(item.box)}><Icon name={item.icon} /><span>{item.label}</span>{item.count ? <b className={`sidebar-count ${item.highlight ? 'highlight' : ''}`} aria-label={`${item.count} pendente(s)`}>{item.count > 99 ? '99+' : item.count}</b> : null}</button>)}</>}
+          {canReadDocuments && <><p className="sidebar-label">Documentos</p>{boxLinks.filter((item) => !readOnlyUnit || item.box === 'inbox' || item.box === 'sent' || item.box === 'cancelled').map((item) => <button type="button" className="sidebar-link" key={item.box} aria-current={view === 'documents' && documentBox === item.box ? 'page' : undefined} onClick={() => openDocumentBox(item.box)}><Icon name={item.icon} /><span>{item.label}</span>{item.count ? <b className={`sidebar-count ${item.highlight ? 'highlight' : ''}`} aria-label={`${item.count} pendente(s)`}>{item.count > 99 ? '99+' : item.count}</b> : null}</button>)}</>}
           {(canViewReports || canViewAudit || canManageOrganization) && <p className="sidebar-label">Gestão</p>}
           {canViewReports && <button type="button" className="sidebar-link" aria-current={view === 'reports' ? 'page' : undefined} onClick={() => navigate('reports')}><Icon name="chart" /><span>Relatórios</span></button>}
           {canViewAudit && <button type="button" className="sidebar-link" aria-current={view === 'audit' ? 'page' : undefined} onClick={() => navigate('audit')}><Icon name="shield" /><span>Auditoria</span></button>}
@@ -470,7 +471,7 @@ function Dashboard({ session, branding, onLogout, onSwitchUnit }: { session: Ses
         {unitMenuOpen && <UnitSelectionModal units={session.availableUnits} currentUnitId={session.currentUnitId} switchingUnitId={switchingUnitId} onSelect={(unitId) => void selectUnit(unitId)} onClose={() => setUnitMenuOpen(false)} />}
         <main className="app-content">
           {view === 'home' ? <DashboardHome userName={displayedUserName} currentUnitName={currentUnit?.name ?? 'não definido'} readOnly={readOnlyUnit} data={dashboard} failed={dashboardFailed} onOpenBox={openDocumentBox} onOpenDocument={openDocument} /> : view === 'documents' && canReadDocuments
-            ? <Documents box={documentBox} quickFilter={documentQuickFilter} searchQuery={searchQuery} searchKey={searchKey} openDocumentId={openingDocumentId} onBoxChange={(box) => openDocumentBox(box)} onEditDraft={openDocumentEditor} canSign={session.permissions.includes('document.sign')} canRespond={session.permissions.includes('document.respond')} readOnly={readOnlyUnit} branding={branding} />
+            ? <Documents box={documentBox} quickFilter={documentQuickFilter} searchQuery={searchQuery} searchKey={searchKey} openDocumentId={openingDocumentId} onBoxChange={(box) => openDocumentBox(box)} onEditDraft={openDocumentEditor} canSign={session.permissions.includes('document.sign')} canRespond={session.permissions.includes('document.respond')} canCancel={session.permissions.includes('document.cancel')} readOnly={readOnlyUnit} branding={branding} />
             : view === 'newDocument' && canCreateDocuments
               ? <NewDocument documentId={editingDocumentId} onSaved={() => openDocumentBox('drafts')} />
             : view === 'reports' && canViewReports

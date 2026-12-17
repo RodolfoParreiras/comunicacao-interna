@@ -36,6 +36,7 @@ Esta primeira versão estabelece a fundação técnica:
 - núcleo documental com criação e edição de rascunhos, histórico imutável de versões e um ou mais setores destinatários ou envio para todos os demais setores ativos;
 - envio atômico com reserva de numeração somente na conclusão da operação;
 - caixas paginadas e pesquisáveis de recebidos, enviados e rascunhos, organizadas como submódulos no menu lateral;
+- cancelamento de documento enviado (permissão `document.cancel`, não concedida por padrão, retirada em setores Apenas leitura): somente o setor de origem cancela, com motivo obrigatório (10 a 500 caracteres) e confirmação de senha; o documento nunca é apagado — passa à situação Cancelado, sai de Recebidos, Enviados, do painel e dos relatórios, fica na caixa Cancelados (origem e destinatários), o PDF continua disponível com faixa e marca d'água "CANCELADO", o validador público informa o cancelamento e o número reservado não é reaproveitado; o cancelamento é irreversível (gatilho no banco) e registrado na Auditoria como evento crítico;
 - documentos internos não podem ser destinados ao próprio setor e somente podem ser enviados depois da assinatura eletrônica da versão atual;
 - a assinatura bloqueia a edição do rascunho e protege criptograficamente conteúdo, tipo, assunto, prazo, origem e destinatários;
 - o envio de anexos aos documentos foi retirado; anexos registrados anteriormente continuam preservados, com download autorizado e hash incorporado à assinatura;

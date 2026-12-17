@@ -20,4 +20,15 @@ public class DocumentoEstadoCancelado extends DocumentoEstado {
     public String getDescricao() {
         return "Cancelado";
     }
+
+    /** O PDF continua disponível para consulta, com a marca de cancelamento. */
+    @Override
+    public boolean permiteImpressao() {
+        return true;
+    }
+
+    @Override
+    public boolean cancelado() {
+        return true;
+    }
 }

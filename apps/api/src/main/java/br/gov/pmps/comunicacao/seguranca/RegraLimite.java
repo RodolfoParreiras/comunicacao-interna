@@ -13,6 +13,7 @@ public record RegraLimite(String nome, int maximo, Duration janela) {
     public static final RegraLimite VALIDACAO_PUBLICA = new RegraLimite("validacao-publica", 30, Duration.ofMinutes(1));
     public static final RegraLimite QR_VALIDACAO = new RegraLimite("qr-validacao", 30, Duration.ofMinutes(1));
     public static final RegraLimite ASSINATURA = new RegraLimite("assinatura", 5, Duration.ofMinutes(5));
+    public static final RegraLimite CANCELAMENTO = new RegraLimite("cancelamento", 5, Duration.ofMinutes(5));
 
     public static RegraLimite global(int maximo) {
         return new RegraLimite("global", maximo, Duration.ofMinutes(1));

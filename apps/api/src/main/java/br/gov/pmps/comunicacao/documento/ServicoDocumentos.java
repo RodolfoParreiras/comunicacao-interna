@@ -65,8 +65,8 @@ public class ServicoDocumentos {
             throw FalhaNegocio.dadosInvalidos("A data inicial não pode ser posterior à data final.");
         }
         String caixa = consulta.caixa();
-        boolean filtraOrigem = caixa.equals("inbox") || caixa.equals("signatures") || caixa.equals("all");
-        boolean filtraDestino = caixa.equals("sent") || caixa.equals("drafts");
+        boolean filtraOrigem = caixa.equals("inbox") || caixa.equals("signatures") || caixa.equals("all") || caixa.equals("cancelled");
+        boolean filtraDestino = caixa.equals("sent") || caixa.equals("drafts") || caixa.equals("cancelled");
         return repositorio.listar(new FiltrosListagem(caixa, consulta.busca(), consulta.buscaCorpo(), consulta.tipoDocumentalId(),
                 filtraOrigem ? consulta.setorOrigemId() : null, filtraDestino ? consulta.setorDestinoId() : null,
                 caixa.equals("inbox") ? consulta.atencao() : null, consulta.dataInicial(), consulta.dataFinal(), consulta.pagina(),
@@ -186,6 +186,12 @@ public class ServicoDocumentos {
 
     public void cancelarSolicitacaoAssinatura(String id, String solicitacaoId, Ator ator) {
         repositorio.cancelarSolicitacaoAssinatura(id, solicitacaoId, ator);
+    }
+
+    /** O cancelamento é irreversível e exige reautenticação pela senha. */
+    public void cancelar(String id, String motivo, String senha, String agenteUsuario, Ator ator) {
+        credenciais.confirmarIdentidade(ator.usuarioId(), senha, agenteUsuario, "document.cancel");
+        repositorio.cancelar(id, motivo, ator);
     }
 
     /** A assinatura exige reautenticação pela senha antes de vincular o conteúdo ao assinante. */

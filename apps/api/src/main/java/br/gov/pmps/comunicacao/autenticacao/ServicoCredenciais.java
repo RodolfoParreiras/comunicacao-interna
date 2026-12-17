@@ -70,7 +70,7 @@ public class ServicoCredenciais {
         if (!repositorio.verificarSenhaUsuario(usuarioId, senha)) {
             repositorio.registrarEvento(new EventoAutenticacao(usuarioId, TipoEventoAutenticacao.ACESSO_NEGADO, null, agenteUsuario,
                     Mapas.de("permission", permissao, "reason", "REAUTHENTICATION_FAILED")));
-            throw FalhaNegocio.naoAutenticado("Não foi possível confirmar sua identidade.");
+            throw FalhaNegocio.reautenticacaoRecusada("Não foi possível confirmar sua identidade.");
         }
     }
 }

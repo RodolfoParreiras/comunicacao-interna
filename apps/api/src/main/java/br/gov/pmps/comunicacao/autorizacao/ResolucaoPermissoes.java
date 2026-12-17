@@ -7,7 +7,7 @@ public final class ResolucaoPermissoes {
 
     /** Permissões retiradas de qualquer usuário enquanto o setor estiver em modo apenas leitura. */
     public static final List<String> BLOQUEADAS_EM_SETOR_APENAS_LEITURA = List.of(
-            "document.create", "document.send", "document.respond", "document.sign");
+            "document.create", "document.send", "document.respond", "document.sign", "document.cancel");
 
     private ResolucaoPermissoes() {
     }

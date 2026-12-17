@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
-export type IconName = 'home' | 'inbox' | 'send' | 'draft' | 'sign' | 'chart' | 'shield' | 'gear' | 'plus' | 'search' | 'menu' | 'mail' | 'alert' | 'sidebar' | 'check' | 'clock' | 'lock' | 'users' | 'building';
+export type IconName = 'home' | 'inbox' | 'send' | 'draft' | 'sign' | 'chart' | 'shield' | 'gear' | 'plus' | 'search' | 'menu' | 'mail' | 'alert' | 'sidebar' | 'check' | 'clock' | 'lock' | 'users' | 'building' | 'ban';
 const iconPaths: Record<IconName, ReactNode> = {
+  ban: <><circle cx="12" cy="12" r="8" /><path d="m6.5 6.5 11 11" /></>,
   home: <><path d="m4 11 8-7 8 7" /><path d="M6.5 10v10h11V10M9.5 20v-6h5v6" /></>,
   inbox: <><path d="M4 13h4l1.5 3h5L16 13h4" /><path d="M5.5 5h13L20 13v6H4v-6z" /></>,
   send: <><path d="M21 3 10 14" /><path d="M21 3 14.5 21l-4.5-7-7-4.5z" /></>,

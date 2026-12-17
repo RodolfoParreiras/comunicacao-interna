@@ -70,7 +70,7 @@ Este sistema deve ser tratado como aplicação institucional com documentos rest
 - nenhum segredo, senha, token ou conteúdo documental em logs;
 - toda leitura e mutação verifica usuário, unidade ativa e permissão no servidor;
 - administradores técnicos não recebem acesso automático ao conteúdo sigiloso;
-- documentos enviados e eventos de auditoria não são apagados por rotinas operacionais;
+- documentos enviados e eventos de auditoria não são apagados por rotinas operacionais; um documento enviado por engano é cancelado (situação CANCELLED, com motivo, responsável e data, irreversível e auditado), nunca excluído;
 - dependências novas exigem justificativa, versão travada e revisão de vulnerabilidades;
 - falhas retornam mensagens seguras ao cliente e detalhes apenas nos logs internos controlados.
 

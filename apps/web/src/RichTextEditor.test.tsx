@@ -32,6 +32,18 @@ describe('RichTextEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith('<p>Primeiro</p><p>Segundo</p>');
   });
 
+  it('não leva o recuo para o parágrafo criado com Enter', () => {
+    const onChange = vi.fn();
+    render(<RichTextEditor value={'<p style="margin-left: 2em;">Recuado</p><p style="margin-left: 2em;">Novo</p>'} onChange={onChange} />);
+    const editor = screen.getByRole('textbox', { name: 'Conteúdo do documento' });
+    const novo = editor.querySelectorAll('p')[1];
+    if (!novo?.firstChild) throw new Error('Parágrafo não encontrado.');
+    placeCaret(novo.firstChild);
+
+    editor.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertParagraph' }));
+    expect(onChange).toHaveBeenLastCalledWith('<p style="margin-left: 2em;">Recuado</p><p>Novo</p>');
+  });
+
   it('aplica recuo pelos botões da barra de ferramentas', () => {
     const onChange = vi.fn();
     render(<RichTextEditor value="<p>Texto</p>" onChange={onChange} />);

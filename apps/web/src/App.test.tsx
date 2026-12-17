@@ -73,11 +73,11 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /^início$/i })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('searchbox', { name: /buscar documentos/i })).not.toBeInTheDocument();
     const unitMenu = screen.getByRole('button', { name: /setor atual/i });
-    expect(unitMenu).toHaveTextContent('Administração / Gabinete');
+    expect(unitMenu).toHaveTextContent(/Gabinete\s*Administração/);
     fireEvent.click(unitMenu);
     expect(screen.getByRole('dialog', { name: /selecionar setor/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('option', { name: /manutenção.*tecnologia/i }));
-    await waitFor(() => expect(screen.getByRole('button', { name: /setor atual/i })).toHaveTextContent('Tecnologia / Manutenção'));
+    await waitFor(() => expect(screen.getByRole('button', { name: /setor atual/i })).toHaveTextContent(/Manutenção\s*Tecnologia/));
     // A navegação não aparece no endereço: a URL permanece fixa.
     expect(window.location.hash).toBe('');
     expect(window.location.pathname).toBe('/');

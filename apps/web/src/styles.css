@@ -189,7 +189,11 @@ main { min-width: 0; }
 @keyframes user-menu-in { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .unit-selector { position: relative; min-width: 0; display: block; }
 .unit-selector-trigger { width: 100%; max-width: 320px; height: 44px; min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 0.55rem; overflow: hidden; border: 1px solid #dce3ec; border-radius: 10px; padding: 0.55rem 0.75rem; background: #f8fafc; color: #334155; font-size: 0.82rem; font-weight: 750; line-height: 1.2; text-align: left; }
-.unit-selector-trigger > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-selector-trigger > .unit-selector-text { min-width: 0; flex: 1; display: grid; gap: 1px; }
+.unit-selector-text strong, .unit-selector-text small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.unit-selector-text strong { color: #12365f; font-size: 0.86rem; font-weight: 700; line-height: 1.2; }
+.unit-selector-text small { color: #64748b; font-size: 0.72rem; font-weight: 500; line-height: 1.2; }
+.unit-selector-trigger { padding-top: 0.3rem; padding-bottom: 0.3rem; }
 .unit-selector-trigger .chevron-icon { width: 17px; height: 17px; flex: 0 0 auto; color: #12365f; }
 .unit-selector-trigger:hover:not(:disabled), .unit-selector.open .unit-selector-trigger { border-color: var(--button-hover-surface-border); background: var(--button-hover-surface); box-shadow: var(--button-hover-surface-shadow); }
 .notification-center { position: relative; }

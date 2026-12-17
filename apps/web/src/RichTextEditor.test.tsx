@@ -44,6 +44,26 @@ describe('RichTextEditor', () => {
     expect(onChange).toHaveBeenLastCalledWith('<p style="margin-left: 2em;">Recuado</p><p>Novo</p>');
   });
 
+  it('diminui o recuo com Backspace somente no início do parágrafo', () => {
+    const onChange = vi.fn();
+    render(<RichTextEditor value={'<p style="margin-left: 4em;">Texto</p>'} onChange={onChange} />);
+    const editor = screen.getByRole('textbox', { name: 'Conteúdo do documento' });
+    const texto = editor.querySelector('p')?.firstChild;
+    if (!texto) throw new Error('Parágrafo não encontrado.');
+
+    const meio = document.createRange(); meio.setStart(texto, 2); meio.collapse(true);
+    window.getSelection()?.removeAllRanges(); window.getSelection()?.addRange(meio);
+    expect(fireEvent.keyDown(editor, { key: 'Backspace' })).toBe(true);
+    expect(onChange).not.toHaveBeenCalled();
+
+    placeCaret(texto);
+    expect(fireEvent.keyDown(editor, { key: 'Backspace' })).toBe(false);
+    expect(onChange).toHaveBeenLastCalledWith('<p style="margin-left: 2em;">Texto</p>');
+    fireEvent.keyDown(editor, { key: 'Backspace' });
+    expect(onChange).toHaveBeenLastCalledWith('<p>Texto</p>');
+    expect(fireEvent.keyDown(editor, { key: 'Backspace' })).toBe(true);
+  });
+
   it('aplica recuo pelos botões da barra de ferramentas', () => {
     const onChange = vi.fn();
     render(<RichTextEditor value="<p>Texto</p>" onChange={onChange} />);

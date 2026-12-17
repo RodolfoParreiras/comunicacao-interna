@@ -127,6 +127,22 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
     block.style.removeProperty('margin-left');
     if (!block.getAttribute('style')) block.removeAttribute('style');
   }
+  // Backspace no início de um parágrafo recuado diminui um nível de recuo em vez de juntar com a linha de cima.
+  function outdentAtParagraphStart(editor: HTMLElement) {
+    const selection = window.getSelection();
+    if (!selection?.rangeCount || !selection.isCollapsed) return false;
+    const caret = selection.getRangeAt(0);
+    const anchor = caret.startContainer;
+    const block = (anchor instanceof Element ? anchor : anchor.parentElement)?.closest<HTMLElement>(INDENT_BLOCKS);
+    if (!block || block === editor || !editor.contains(block) || !currentIndent(block)) return false;
+    const before = document.createRange();
+    before.setStart(block, 0);
+    before.setEnd(caret.startContainer, caret.startOffset);
+    if (before.toString() !== '' || before.cloneContents().querySelector('img,br')) return false;
+    saveSelection();
+    changeIndent(-1);
+    return true;
+  }
   function moveToCell(cell: HTMLTableCellElement, backwards: boolean) {
     const cells = Array.from(cell.closest('table')?.querySelectorAll<HTMLTableCellElement>('td,th') ?? []);
     const target = cells[cells.indexOf(cell) + (backwards ? -1 : 1)];
@@ -137,6 +153,9 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
   }
   function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') { releaseTabRef.current = true; return; }
+    if (event.key === 'Backspace' && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey && outdentAtParagraphStart(event.currentTarget)) {
+      event.preventDefault(); releaseTabRef.current = false; return;
+    }
     if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) {
       releaseTabRef.current = false;
       if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === ']' || event.key === '[')) {
@@ -227,7 +246,7 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
       { label: '', separator: true }, { label: 'Adicionar coluna à esquerda', action: () => tableAction('columnLeft') }, { label: 'Adicionar coluna à direita', action: () => tableAction('columnRight') }, { label: 'Excluir coluna', action: () => tableAction('deleteColumn') },
       { label: '', separator: true }, { label: 'Excluir tabela', action: () => tableAction('deleteTable') },
     ] },
-    { name: 'Ajuda', items: [{ label: 'Atalhos do editor', action: () => window.alert('Ctrl+B: negrito\nCtrl+I: itálico\nCtrl+U: sublinhado\nCtrl+Z: desfazer\nCtrl+Y: refazer\nCtrl+A: selecionar tudo\nTab ou Ctrl+]: aumentar recuo\nShift+Tab ou Ctrl+[: diminuir recuo\nTab em tabela: próxima célula (Shift+Tab: anterior)\nEsc e depois Tab: sair do editor') }] },
+    { name: 'Ajuda', items: [{ label: 'Atalhos do editor', action: () => window.alert('Ctrl+B: negrito\nCtrl+I: itálico\nCtrl+U: sublinhado\nCtrl+Z: desfazer\nCtrl+Y: refazer\nCtrl+A: selecionar tudo\nTab ou Ctrl+]: aumentar recuo\nShift+Tab, Ctrl+[ ou Backspace no início da linha: diminuir recuo\nTab em tabela: próxima célula (Shift+Tab: anterior)\nEsc e depois Tab: sair do editor') }] },
   ];
   function insertImage(file?: File) {
     if (!file) return;

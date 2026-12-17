@@ -126,11 +126,47 @@ async function getSession(): Promise<SessionResponse | null> {
     throw error;
   }
 }
-const defaultBranding: Branding = { legalName: 'Prefeitura Municipal de Paraíba do Sul', crestUrl: null };
+// Brasão estático (public/brasao.png): usado enquanto a API não responde ou se nenhum brasão foi enviado.
+const staticCrestUrl = '/brasao.png';
+const defaultBranding: Branding = { legalName: 'Prefeitura Municipal de Paraíba do Sul', crestUrl: staticCrestUrl };
+/** Falha de rede ou erro do servidor (502/503/504 do proxy quando a API está fora do ar). */
+function isServiceUnavailable(error: unknown) {
+  return error instanceof ApiError && (error.status === 0 || error.status >= 500);
+}
+const AUTO_RETRY_SECONDS = 30;
+
+function ServiceUnavailable({ onRetry }: { onRetry: () => Promise<void> }) {
+  const [checking, setChecking] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(AUTO_RETRY_SECONDS);
+  const checkingRef = useRef(false);
+  async function retry() {
+    if (checkingRef.current) return;
+    checkingRef.current = true; setChecking(true);
+    try { await onRetry(); } finally { checkingRef.current = false; setChecking(false); setSecondsLeft(AUTO_RETRY_SECONDS); }
+  }
+  useEffect(() => {
+    const timer = window.setInterval(() => setSecondsLeft((current) => (checkingRef.current ? current : Math.max(0, current - 1))), 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => { if (secondsLeft === 0) void retry(); });
+  return (
+    <main className="unavailable-page">
+      <img className="unavailable-crest" src={staticCrestUrl} alt="Brasão da Prefeitura" />
+      <section className="unavailable-card" aria-labelledby="unavailable-title">
+        <p className="eyebrow">Comunicação Interna</p>
+        <h1 id="unavailable-title">Serviço temporariamente indisponível</h1>
+        <p>O sistema está fora do ar ou em manutenção. Nenhum documento ou dado foi perdido. Tente novamente em alguns minutos.</p>
+        <button type="button" className="unavailable-retry" disabled={checking} onClick={() => void retry()}>{checking ? 'Verificando…' : 'Tentar novamente'}</button>
+        <small aria-live="polite">{checking ? 'Verificando a conexão com o servidor…' : `Nova tentativa automática em ${secondsLeft} s.`}</small>
+        <footer>Prefeitura Municipal de Paraíba do Sul</footer>
+      </section>
+    </main>
+  );
+}
 async function getBranding(): Promise<Branding> {
   try {
     const result = await api<Partial<Branding>>('/v1/institution/branding', { cacheMs: 5 * 60_000 });
-    return { legalName: result.legalName || defaultBranding.legalName, crestUrl: result.crestUrl || null };
+    return { legalName: result.legalName || defaultBranding.legalName, crestUrl: result.crestUrl || staticCrestUrl };
   } catch { return defaultBranding; }
 }
 
@@ -405,7 +441,7 @@ function Dashboard({ session, branding, onLogout, onSwitchUnit }: { session: Ses
   return (
     <div className={`app-layout ${menuOpen ? 'nav-open' : ''} ${!compactViewport && sidebarHidden ? 'sidebar-hidden' : ''}`}>
       <aside className="sidebar" id="menu-lateral" aria-label="Menu lateral">
-        <div className="sidebar-brand">{branding.crestUrl ? <img src={branding.crestUrl} alt="Brasão da Prefeitura" /> : <span className="brand-mark">PS</span>}<div><strong>Comunicação Interna</strong><small>{branding.legalName}</small></div></div>
+        <div className="sidebar-brand">{branding.crestUrl ? <img src={branding.crestUrl} alt="Brasão da Prefeitura" /> : <span className="brand-mark">PS</span>}<div><strong>Comunicação Interna</strong><small>{branding.legalName}</small></div>{compactViewport && <button type="button" className="sidebar-close" aria-label="Fechar menu" onClick={() => setMenuOpen(false)}>×</button>}</div>
         {canCreateDocuments && <button type="button" className="sidebar-new" onClick={() => openDocumentEditor()}><Icon name="plus" />Novo documento</button>}
         <nav className="sidebar-nav" aria-label="Navegação principal">
           <button type="button" className="sidebar-link" aria-current={view === 'home' ? 'page' : undefined} onClick={goHome}><Icon name="home" /><span>Início</span></button>
@@ -454,15 +490,28 @@ export function App() {
   const [session, setSession] = useState<SessionResponse | null | undefined>(undefined);
   const [branding, setBranding] = useState<Branding>(defaultBranding);
   const [validationCode] = useState(validationCodeFromAddress);
+  const [unavailable, setUnavailable] = useState(false);
+
+  // Sem resposta da API (fora do ar): mostra a tela de indisponibilidade em vez de cair no login.
+  async function loadSession() {
+    try {
+      const current = await getSession();
+      setUnavailable(false);
+      setSession(current);
+    } catch (error) {
+      if (isServiceUnavailable(error)) setUnavailable(true);
+      else setSession(null);
+    }
+  }
 
   useEffect(() => {
     if (validationCode) return;
     clearLegacyAddress();
-    void getSession().then(setSession).catch(() => setSession(null));
+    void loadSession();
     // O brasão muda raramente: a marca é consultada ao abrir e novamente só quando alterada nas configurações.
     let version = 0;
     const refreshBranding = () => {
-      void getBranding().then((current) => setBranding({ ...current, crestUrl: current.crestUrl ? `${current.crestUrl}?v=${version}` : null }));
+      void getBranding().then((current) => setBranding({ ...current, crestUrl: current.crestUrl && current.crestUrl !== staticCrestUrl ? `${current.crestUrl}?v=${version}` : current.crestUrl }));
     };
     refreshBranding();
     const stopBranding = onChange('branding', () => { version = Date.now(); invalidate('/v1/institution/branding'); refreshBranding(); });
@@ -487,6 +536,7 @@ export function App() {
   }
 
   if (validationCode) return <SignatureValidator code={validationCode} />;
+  if (unavailable) return <ServiceUnavailable onRetry={async () => { clearApiCache(); await loadSession(); invalidate('/v1/institution/branding'); void getBranding().then(setBranding); }} />;
   if (session === undefined) return <main className="loading-page" aria-label="Carregando">Carregando acesso seguro…</main>;
   if (session === null) return <Login branding={branding} onAuthenticated={setSession} />;
   if (session.user.passwordResetRequired) return <PasswordChange branding={branding} userName={session.user.name} onComplete={() => setSession((current) => current ? { ...current, user: { ...current.user, passwordResetRequired: false } } : current)} onLogout={() => void logout()} />;

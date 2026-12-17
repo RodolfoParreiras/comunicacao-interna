@@ -18,6 +18,27 @@ describe('App', () => {
     expect(screen.getByLabelText(/^login$/i)).toBeInTheDocument();
   });
 
+  it('mostra a tela de serviço indisponível quando a API não responde e volta ao login ao reconectar', async () => {
+    let apiNoAr = false;
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      if (!apiNoAr) return new Response('<html>502 Bad Gateway</html>', { status: 502 });
+      return new Response(null, { status: 401 });
+    });
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /serviço temporariamente indisponível/i })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^login$/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/nova tentativa automática em \d+ s/i)).toBeInTheDocument();
+    apiNoAr = true;
+    fireEvent.click(screen.getByRole('button', { name: /tentar novamente/i }));
+    expect(await screen.findByLabelText(/^login$/i)).toBeInTheDocument();
+  });
+
+  it('trata falha de rede como serviço indisponível', async () => {
+    vi.spyOn(globalThis, 'fetch').mockRejectedValue(new TypeError('Failed to fetch'));
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: /serviço temporariamente indisponível/i })).toBeInTheDocument();
+  });
+
   it('separa os cadastros organizacionais no módulo de Configurações', async () => {
     vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
       const url = String(input);

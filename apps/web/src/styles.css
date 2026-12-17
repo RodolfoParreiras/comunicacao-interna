@@ -1154,13 +1154,28 @@ em.read-only-badge { font-style: normal; }
 .recipient-chips ul:has(> li.chip) { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .recipient-chips li.chip { width: auto; }
 
-/* Telas estreitas: a gaveta do menu abre abaixo da barra superior, para o mesmo botão (agora com o ícone de fechar)
-   continuar visível e fechar o menu; não há botão de fechar dentro do menu. */
+/* Telas estreitas: a gaveta do menu ocupa a altura toda, por cima da barra superior (cuja altura varia quando a
+   busca quebra linha), com o próprio botão de fechar; o fundo escurecido também fecha ao toque. */
+.sidebar-close { display: none; }
 @media (max-width: 900px) {
-  .sidebar { inset: 68px auto 0 0; }
-  .app-layout.nav-open .sidebar-overlay { inset: 68px 0 0 0; }
-  .app-layout.nav-open .topbar { z-index: 55; }
+  .sidebar { z-index: 70; inset: 0 auto 0 0; padding-top: max(20px, env(safe-area-inset-top)); }
+  .app-layout.nav-open .sidebar-overlay { z-index: 65; inset: 0; backdrop-filter: blur(2px); }
+  .sidebar-close { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-left: auto; padding: 0; border: 1px solid #ffffff26; border-radius: 10px; background: #ffffff12; color: #dbe7f3; font-size: 1.6rem; line-height: 1; box-shadow: none; }
+  .sidebar-close:hover, .sidebar-close:focus-visible { background: #ffffff24; color: white; transform: none; }
+  .sidebar-close:focus-visible { outline: 2px solid var(--crest-green); outline-offset: 2px; }
 }
+
+/* Serviço indisponível: exibida quando a API não responde (rede, 502/503/504). */
+.unavailable-page { min-height: 100vh; display: grid; place-content: center; justify-items: center; gap: 1.5rem; padding: 1.5rem; background: radial-gradient(circle at 15% 10%, #2c5b8a 0, transparent 45%), linear-gradient(160deg, #143c66 0%, #0c2d50 55%, #071a2f 100%); }
+.unavailable-card { width: min(100%, 520px); display: grid; justify-items: center; gap: 0.75rem; padding: clamp(1.75rem, 5vw, 2.75rem); border-radius: 18px; background: white; box-shadow: 0 30px 80px #02071299; text-align: center; }
+.unavailable-crest { width: clamp(96px, 18vw, 140px); height: auto; aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 14px 30px #020712aa); }
+.unavailable-card .eyebrow { margin: 0; }
+.unavailable-card h1 { margin: 0; color: var(--navy-800); font-size: clamp(1.35rem, 4vw, 1.7rem); line-height: 1.25; }
+.unavailable-card > p:not(.eyebrow) { margin: 0; max-width: 40ch; color: var(--ink-3); line-height: 1.55; }
+.unavailable-retry { min-height: 46px; margin-top: 0.75rem; padding: 0 1.5rem; border-radius: 10px; background: var(--navy-800); color: white; font-weight: 600; }
+.unavailable-retry:disabled { opacity: 0.7; cursor: progress; }
+.unavailable-card small { color: #64748b; font-size: 0.82rem; }
+.unavailable-card footer { width: 100%; margin-top: 0.75rem; padding-top: 0.9rem; border-top: 1px solid var(--line); color: #64748b; font-size: 0.8rem; }
 
 /* Termo de consentimento: tela de aceite e administração de versões */
 .consent-text { max-height: min(46vh, 420px); overflow: auto; margin: 0; padding: 1rem 1.1rem; border: 1px solid #dce3ec; border-radius: 10px; background: #f8fafc; color: #243248; line-height: 1.6; overscroll-behavior: contain; }

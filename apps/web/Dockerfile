@@ -16,6 +16,8 @@ FROM nginx:1.27-alpine AS runtime
 
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /workspace/apps/web/dist /usr/share/nginx/html
+# Os arquivos de public/ herdam as permissões do clone (umask do servidor); o nginx precisa lê-los.
+RUN chmod -R a+rX /usr/share/nginx/html && chmod a+r /etc/nginx/conf.d/default.conf
 
 EXPOSE 80
 

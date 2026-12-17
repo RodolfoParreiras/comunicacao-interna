@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { applyInlineStyles } from './inline-styles';
 
 type CommandButton = { command: string; label: string; title: string; value?: string };
@@ -16,6 +16,25 @@ const commands: CommandButton[] = [
   { command: 'insertOrderedList', label: '1. Lista', title: 'Lista numerada' },
 ];
 
+// Recuo do parágrafo em níveis de 2em (até 10), o mesmo padrão aceito pelo sanitizador da API.
+const INDENT_STEP_EM = 2;
+const MAX_INDENT_EM = 20;
+const INDENT_BLOCKS = 'p,h1,h2,h3,blockquote,li,div';
+
+function currentIndent(block: HTMLElement) {
+  const match = /^(\d+)em$/.exec(block.style.marginLeft);
+  return match ? Number(match[1]) : 0;
+}
+
+function selectedBlocks(editor: HTMLElement, range: Range) {
+  const blocks = Array.from(editor.querySelectorAll<HTMLElement>(INDENT_BLOCKS))
+    .filter((block) => range.intersectsNode(block) && !block.querySelector(INDENT_BLOCKS) && !block.closest('td,th'));
+  if (blocks.length) return blocks;
+  const start = range.startContainer instanceof Element ? range.startContainer : range.startContainer.parentElement;
+  const block = start?.closest<HTMLElement>(INDENT_BLOCKS);
+  return block && editor.contains(block) && block !== editor && !block.closest('td,th') ? [block] : [];
+}
+
 function AlignmentIcon({ command }: { command: string }) {
   const lines = command === 'justifyLeft'
     ? [[3, 21], [3, 16], [3, 21], [3, 13]]
@@ -31,6 +50,7 @@ function ToolbarIcon({ name }: { name: string }) {
   if (name.startsWith('justify')) return <AlignmentIcon command={name} />;
   if (name === 'undo' || name === 'redo') return <svg className="toolbar-icon" aria-hidden="true" viewBox="0 0 24 24"><path d={name === 'undo' ? 'M9 8 5 12l4 4M5 12h8a5 5 0 0 1 5 5' : 'm15 8 4 4-4 4m4-4h-8a5 5 0 0 0-5 5'} /></svg>;
   if (name === 'bold' || name === 'italic' || name === 'underline') return <svg className={`toolbar-icon text-style-icon ${name}`} aria-hidden="true" viewBox="0 0 24 24"><text x="12" y="17" textAnchor="middle">{name === 'bold' ? 'B' : name === 'italic' ? 'I' : 'U'}</text>{name === 'underline' && <path d="M7 20h10" />}</svg>;
+  if (name === 'indent' || name === 'outdent') return <svg className="toolbar-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="M3 5h18M11 9.5h10M11 14h10M3 18.5h18" /><path d={name === 'indent' ? 'm3 9 3.5 2.75L3 14.5' : 'M7 9 3.5 11.75 7 14.5'} /></svg>;
   if (name === 'insertUnorderedList') return <svg className="toolbar-icon" aria-hidden="true" viewBox="0 0 24 24"><circle cx="5" cy="7" r="1" /><circle cx="5" cy="12" r="1" /><circle cx="5" cy="17" r="1" /><path d="M9 7h10M9 12h10M9 17h10" /></svg>;
   if (name === 'insertOrderedList') return <svg className="toolbar-icon ordered-list-icon" aria-hidden="true" viewBox="0 0 24 24"><text x="5" y="9">1</text><text x="5" y="15">2</text><text x="5" y="21">3</text><path d="M10 7h9M10 13h9M10 19h9" /></svg>;
   if (name === 'link') return <svg className="toolbar-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m9.5 14.5 5-5M8 17H6.5a4 4 0 0 1 0-8H10m4-2h3.5a4 4 0 0 1 0 8H14" /></svg>;
@@ -45,6 +65,7 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
   const imageInputRef = useRef<HTMLInputElement>(null);
   const activeTableCellRef = useRef<HTMLTableCellElement | null>(null);
   const selectionRef = useRef<Range | null>(null);
+  const releaseTabRef = useRef(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [sourceMode, setSourceMode] = useState(false);
   const [tableGridOpen, setTableGridOpen] = useState(false);
@@ -78,6 +99,51 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
     applyInlineStyles(editorRef.current);
     onChange(editorRef.current?.innerHTML ?? '');
     saveSelection();
+  }
+  function changeIndent(direction: 1 | -1) {
+    const editor = editorRef.current; if (!editor) return;
+    editor.focus(); restoreSelection();
+    const selection = window.getSelection(); if (!selection?.rangeCount) return;
+    let blocks = selectedBlocks(editor, selection.getRangeAt(0));
+    if (!blocks.length && direction > 0) {
+      // Texto digitado direto no editor ainda não está num parágrafo.
+      document.execCommand('formatBlock', false, 'p');
+      if (selection.rangeCount) blocks = selectedBlocks(editor, selection.getRangeAt(0));
+    }
+    for (const block of blocks) {
+      const indent = Math.min(MAX_INDENT_EM, Math.max(0, currentIndent(block) + direction * INDENT_STEP_EM));
+      if (indent) block.style.setProperty('margin-left', `${indent}em`);
+      else block.style.removeProperty('margin-left');
+      if (!block.getAttribute('style')) block.removeAttribute('style');
+    }
+    onChange(editor.innerHTML);
+    saveSelection();
+  }
+  function moveToCell(cell: HTMLTableCellElement, backwards: boolean) {
+    const cells = Array.from(cell.closest('table')?.querySelectorAll<HTMLTableCellElement>('td,th') ?? []);
+    const target = cells[cells.indexOf(cell) + (backwards ? -1 : 1)];
+    if (!target) return;
+    const range = document.createRange(); range.selectNodeContents(target); range.collapse(false);
+    const selection = window.getSelection(); selection?.removeAllRanges(); selection?.addRange(range);
+    saveSelection();
+  }
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Escape') { releaseTabRef.current = true; return; }
+    if (event.key !== 'Tab' || event.ctrlKey || event.altKey || event.metaKey) {
+      releaseTabRef.current = false;
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && (event.key === ']' || event.key === '[')) {
+        event.preventDefault(); changeIndent(event.key === ']' ? 1 : -1);
+      }
+      return;
+    }
+    // Esc seguido de Tab sai do editor pelo teclado (acessibilidade).
+    if (releaseTabRef.current) { releaseTabRef.current = false; return; }
+    event.preventDefault();
+    saveSelection();
+    const anchor = window.getSelection()?.anchorNode;
+    const cell = (anchor instanceof Element ? anchor : anchor?.parentElement)?.closest<HTMLTableCellElement>('td,th');
+    if (cell && event.currentTarget.contains(cell)) moveToCell(cell, event.shiftKey);
+    else changeIndent(event.shiftKey ? -1 : 1);
   }
   function insertLink() {
     saveSelection();
@@ -138,7 +204,7 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
       { label: 'Tachado', action: () => execute('strikeThrough') }, { label: 'Sobrescrito', action: () => execute('superscript') }, { label: 'Subscrito', action: () => execute('subscript') }, { label: 'Monoespaçada', action: () => execute('fontName', 'Courier New') },
       { label: '', separator: true }, { label: 'Parágrafo', action: () => execute('formatBlock', 'p') }, { label: 'Título 1', action: () => execute('formatBlock', 'h1') }, { label: 'Título 2', action: () => execute('formatBlock', 'h2') },
       { label: 'Fonte…', action: () => { const font = window.prompt('Nome da fonte:', 'Arial'); if (font) execute('fontName', font); } }, { label: 'Tamanho da fonte…', action: () => { const size = window.prompt('Tamanho de 1 a 7:', '3'); if (size && /^[1-7]$/.test(size)) execute('fontSize', size); } },
-      { label: 'Alinhar à esquerda', action: () => execute('justifyLeft') }, { label: 'Centralizar', action: () => execute('justifyCenter') }, { label: 'Alinhar à direita', action: () => execute('justifyRight') }, { label: 'Justificar', action: () => execute('justifyFull') }, { label: 'Altura da linha…', action: applyLineHeight },
+      { label: 'Alinhar à esquerda', action: () => execute('justifyLeft') }, { label: 'Centralizar', action: () => execute('justifyCenter') }, { label: 'Alinhar à direita', action: () => execute('justifyRight') }, { label: 'Justificar', action: () => execute('justifyFull') }, { label: 'Aumentar recuo', shortcut: 'Tab', action: () => changeIndent(1) }, { label: 'Diminuir recuo', shortcut: 'Shift+Tab', action: () => changeIndent(-1) }, { label: 'Altura da linha…', action: applyLineHeight },
       { label: 'Cor do texto…', action: () => { const color = window.prompt('Cor hexadecimal:', '#000000'); if (color && /^#[0-9a-f]{6}$/i.test(color)) execute('foreColor', color); } },
       { label: 'Cor do fundo…', action: () => { const color = window.prompt('Cor hexadecimal:', '#ffff00'); if (color && /^#[0-9a-f]{6}$/i.test(color)) execute('hiliteColor', color); } },
       { label: 'Limpar formatação', action: () => execute('removeFormat') },
@@ -153,7 +219,7 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
       { label: '', separator: true }, { label: 'Adicionar coluna à esquerda', action: () => tableAction('columnLeft') }, { label: 'Adicionar coluna à direita', action: () => tableAction('columnRight') }, { label: 'Excluir coluna', action: () => tableAction('deleteColumn') },
       { label: '', separator: true }, { label: 'Excluir tabela', action: () => tableAction('deleteTable') },
     ] },
-    { name: 'Ajuda', items: [{ label: 'Atalhos do editor', action: () => window.alert('Ctrl+B: negrito\nCtrl+I: itálico\nCtrl+U: sublinhado\nCtrl+Z: desfazer\nCtrl+Y: refazer\nCtrl+A: selecionar tudo') }] },
+    { name: 'Ajuda', items: [{ label: 'Atalhos do editor', action: () => window.alert('Ctrl+B: negrito\nCtrl+I: itálico\nCtrl+U: sublinhado\nCtrl+Z: desfazer\nCtrl+Y: refazer\nCtrl+A: selecionar tudo\nTab ou Ctrl+]: aumentar recuo\nShift+Tab ou Ctrl+[: diminuir recuo\nTab em tabela: próxima célula (Shift+Tab: anterior)\nEsc e depois Tab: sair do editor') }] },
   ];
   function insertImage(file?: File) {
     if (!file) return;
@@ -170,13 +236,15 @@ export function RichTextEditor({ value, onChange }: { value: string; onChange: (
     <div className="rich-editor-toolbar" role="toolbar" aria-label="Formatação do documento">
       <select aria-label="Estilo do parágrafo" defaultValue="p" onChange={(event) => execute('formatBlock', event.target.value)}><option value="p">Parágrafo</option><option value="h1">Título 1</option><option value="h2">Título 2</option><option value="h3">Título 3</option><option value="blockquote">Citação</option></select>
       {commands.map((item) => <button key={item.title} type="button" className="toolbar-tool" title={item.title} aria-label={item.title} data-tooltip={item.title} onMouseDown={(event) => event.preventDefault()} onClick={() => execute(item.command, item.value)}><ToolbarIcon name={item.command} /></button>)}
+      <button className="toolbar-tool" type="button" title="Diminuir recuo (Shift+Tab)" aria-label="Diminuir recuo" data-tooltip="Diminuir recuo" onMouseDown={(event) => event.preventDefault()} onClick={() => changeIndent(-1)}><ToolbarIcon name="outdent" /></button>
+      <button className="toolbar-tool" type="button" title="Aumentar recuo (Tab)" aria-label="Aumentar recuo" data-tooltip="Aumentar recuo" onMouseDown={(event) => event.preventDefault()} onClick={() => changeIndent(1)}><ToolbarIcon name="indent" /></button>
       <button className="toolbar-tool" type="button" title="Inserir link" aria-label="Inserir link" data-tooltip="Inserir link" onMouseDown={(event) => { event.preventDefault(); saveSelection(); }} onClick={insertLink}><ToolbarIcon name="link" /></button>
       <button className="toolbar-tool" type="button" title="Inserir imagem" aria-label="Inserir imagem" data-tooltip="Inserir imagem" onMouseDown={(event) => { event.preventDefault(); saveSelection(); }} onClick={() => imageInputRef.current?.click()}><ToolbarIcon name="image" /></button>
       <button className="toolbar-tool" type="button" title="Inserir tabela" aria-label="Inserir tabela" data-tooltip="Inserir tabela" onMouseDown={(event) => event.preventDefault()} onClick={() => { setTableContext(null); setOpenMenu('Tabela'); setTableGridOpen(true); }}><ToolbarIcon name="table" /></button>
       <button className="toolbar-tool" type="button" title="Limpar formatação" aria-label="Limpar formatação" data-tooltip="Limpar formatação" onMouseDown={(event) => event.preventDefault()} onClick={() => execute('removeFormat')}><ToolbarIcon name="clear" /></button>
       <input ref={imageInputRef} className="sr-only" type="file" accept="image/png,image/jpeg" onChange={(event) => { insertImage(event.target.files?.[0]); event.currentTarget.value = ''; }} />
     </div>
-    {sourceMode ? <textarea className="rich-editor-source" aria-label="Código-fonte HTML do documento" value={value} onChange={(event) => onChange(event.target.value)} /> : <div ref={editorRef} className="rich-editor-content" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Conteúdo do documento" onInput={(event) => { applyInlineStyles(event.currentTarget); onChange(event.currentTarget.innerHTML); saveSelection(); }} onKeyUp={saveSelection} onMouseUp={saveSelection} onBlur={saveSelection} onClick={() => { setTableContext(null); activeTableCellRef.current = null; }} onContextMenu={(event) => { const cell = (event.target as Element).closest('td,th') as HTMLTableCellElement | null; if (!cell) return; event.preventDefault(); saveSelection(); activeTableCellRef.current = cell; const root = rootRef.current?.getBoundingClientRect(); if (root) setTableContext({ x: Math.min(event.clientX - root.left, root.width - 210), y: event.clientY - root.top + 8 }); }} />}
+    {sourceMode ? <textarea className="rich-editor-source" aria-label="Código-fonte HTML do documento" value={value} onChange={(event) => onChange(event.target.value)} /> : <div ref={editorRef} className="rich-editor-content" contentEditable suppressContentEditableWarning role="textbox" aria-multiline="true" aria-label="Conteúdo do documento" onInput={(event) => { applyInlineStyles(event.currentTarget); onChange(event.currentTarget.innerHTML); saveSelection(); }} onKeyDown={handleKeyDown} onKeyUp={saveSelection} onMouseUp={saveSelection} onBlur={saveSelection} onClick={() => { setTableContext(null); activeTableCellRef.current = null; }} onContextMenu={(event) => { const cell = (event.target as Element).closest('td,th') as HTMLTableCellElement | null; if (!cell) return; event.preventDefault(); saveSelection(); activeTableCellRef.current = cell; const root = rootRef.current?.getBoundingClientRect(); if (root) setTableContext({ x: Math.min(event.clientX - root.left, root.width - 210), y: event.clientY - root.top + 8 }); }} />}
     {tableContext && <div className="table-context-menu" style={{ left: Math.max(8, tableContext.x), top: tableContext.y }} role="menu" aria-label="Editar tabela"><strong>Editar tabela</strong><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('rowAbove')}>Adicionar linha acima</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('rowBelow')}>Adicionar linha abaixo</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('columnLeft')}>Adicionar coluna à esquerda</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('columnRight')}>Adicionar coluna à direita</button><hr /><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('deleteRow')}>Excluir linha</button><button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('deleteColumn')}>Excluir coluna</button><button type="button" className="danger" onMouseDown={(event) => event.preventDefault()} onClick={() => tableAction('deleteTable')}>Excluir tabela</button></div>}
   </div>;
 }

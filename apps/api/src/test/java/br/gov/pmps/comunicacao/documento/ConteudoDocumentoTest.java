@@ -22,6 +22,14 @@ class ConteudoDocumentoTest {
     }
 
     @Test
+    void preservaRecuoEmNiveisEDescartaValoresForaDoPadrao() {
+        assertThat(ConteudoDocumento.sanitizar("<p style=\"margin-left: 4em;\">Recuado</p>"))
+                .isEqualTo("<p style=\"margin-left:4em\">Recuado</p>");
+        assertThat(ConteudoDocumento.sanitizar("<p style=\"margin-left: -40px\">A</p><p style=\"margin-left: 3em\">B</p><p style=\"margin-left: 22em\">C</p>"))
+                .isEqualTo("<p>A</p><p>B</p><p>C</p>");
+    }
+
+    @Test
     void removeScriptsEventosEProtocolosPerigosos() {
         String resultado = ConteudoDocumento.sanitizar("<p onclick=\"alert(1)\">Seguro</p><script>alert(2)</script><a href=\"javascript:alert(3)\">Link</a>");
         assertThat(resultado).isEqualTo("<p>Seguro</p><a target=\"_blank\" rel=\"noopener noreferrer\">Link</a>");

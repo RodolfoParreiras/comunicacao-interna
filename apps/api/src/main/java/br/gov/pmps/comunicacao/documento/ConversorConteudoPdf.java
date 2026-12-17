@@ -29,6 +29,7 @@ public final class ConversorConteudoPdf {
     private static final Pattern NEGRITO = Pattern.compile("font-weight:\\s*(bold|[6-9]00)", Pattern.CASE_INSENSITIVE);
     private static final Pattern ITALICO = Pattern.compile("font-style:\\s*italic", Pattern.CASE_INSENSITIVE);
     private static final Pattern SUBLINHADO = Pattern.compile("text-decoration:\\s*underline", Pattern.CASE_INSENSITIVE);
+    private static final Pattern RECUO = Pattern.compile("margin-left:\\s*(\\d{1,2})em", Pattern.CASE_INSENSITIVE);
     private static final Pattern IMAGEM = Pattern.compile("^data:image/(?:png|jpeg);base64,([A-Za-z0-9+/=]+)$");
 
     private ConversorConteudoPdf() {
@@ -73,7 +74,7 @@ public final class ConversorConteudoPdf {
                     case "h3" -> 12f;
                     default -> 10.5f;
                 };
-                float recuo = etiqueta.equals("blockquote") ? 18 : !prefixoLista.isEmpty() ? 12 : 0;
+                float recuo = (etiqueta.equals("blockquote") ? 18 : !prefixoLista.isEmpty() ? 12 : 0) + recuo(elemento, tamanho);
                 blocos.add(new Bloco(trechos, alinhamento(elemento), tamanho, etiqueta.startsWith("h") ? 8 : 0, 7, recuo, null));
             }
             return;
@@ -133,6 +134,14 @@ public final class ConversorConteudoPdf {
         List<Trecho> resultado = new ArrayList<>();
         elemento.childNodes().forEach(filho -> resultado.addAll(trechos(filho, emNegrito, emItalico, emSublinhado)));
         return resultado;
+    }
+
+    /** Recuo do parágrafo (margin-left em "em"), convertido em pontos pelo tamanho da fonte do bloco. */
+    private static float recuo(Element elemento, float tamanho) {
+        Matcher recuo = RECUO.matcher(elemento.attr("style"));
+        return recuo.find() && ConteudoDocumento.RECUO.matcher(recuo.group(1) + "em").matches()
+                ? Integer.parseInt(recuo.group(1)) * tamanho
+                : 0;
     }
 
     private static String alinhamento(Element elemento) {

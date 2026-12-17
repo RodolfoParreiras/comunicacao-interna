@@ -44,6 +44,14 @@ class GeradorPdfDocumentoTest {
     }
 
     @Test
+    void converteORecuoDoParagrafoEmPontosPeloTamanhoDaFonte() {
+        var blocos = ConversorConteudoPdf.blocos("<p>Sem recuo</p><p style=\"margin-left:4em\">Dois níveis</p><blockquote style=\"margin-left:2em\">Citação</blockquote>");
+        assertThat(blocos.get(0).recuo()).isZero();
+        assertThat(blocos.get(1).recuo()).isEqualTo(42f);
+        assertThat(blocos.get(2).recuo()).isEqualTo(39f);
+    }
+
+    @Test
     void geraPdfComConteudoFormatadoElaboradorEValidacao() {
         AssinaturaRegistrada assinatura = new AssinaturaRegistrada("Adriani Pedroso", "Subsecretário de Ciência e Tecnologia",
                 "Subsecretaria de Ciência e Tecnologia", "ABCDEF1234567890", Instant.parse("2026-08-28T12:30:00Z"), true);

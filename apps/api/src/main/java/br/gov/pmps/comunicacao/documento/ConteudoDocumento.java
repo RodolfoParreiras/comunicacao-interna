@@ -27,6 +27,8 @@ public final class ConteudoDocumento {
     private static final Pattern COR = Pattern.compile(
             "^(#[0-9a-fA-F]{3,8}|rgba?\\(\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*,\\s*\\d{1,3}\\s*(,\\s*(0|1|0?\\.\\d+)\\s*)?\\))$");
     private static final Pattern IMAGEM_INCORPORADA = Pattern.compile("^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$");
+    /** Recuo à esquerda em níveis de 2em, até 10 níveis. Também lido por {@link ConversorConteudoPdf}. */
+    static final Pattern RECUO = Pattern.compile("^(2|4|6|8|10|12|14|16|18|20)em$");
     private static final Pattern PROTOCOLO = Pattern.compile("^([a-zA-Z][a-zA-Z0-9+.-]*):");
 
     private static final Set<String> ETIQUETAS = Set.of("p", "div", "br", "strong", "b", "em", "i", "u", "s", "h1", "h2", "h3",
@@ -40,17 +42,19 @@ public final class ConteudoDocumento {
             "img", List.of("src", "alt"),
             "span", List.of("id", "style"),
             "font", List.of("face", "size", "color", "style"));
-    private static final Map<String, Pattern> ESTILOS = Map.of(
-            "text-align", Pattern.compile("^(left|right|center|justify)$"),
-            "font-weight", Pattern.compile("^(normal|bold|[1-9]00)$"),
-            "font-style", Pattern.compile("^(normal|italic)$"),
-            "text-decoration", Pattern.compile("^(none|underline|line-through)$"),
-            "font-family", Pattern.compile("^[a-zA-Z0-9 ,'-]{1,80}$"),
-            "font-size", Pattern.compile("^(?:[1-9]|[1-9][0-9])(?:px|pt|em|rem|%)$"),
-            "color", COR,
-            "background-color", COR,
-            "line-height", Pattern.compile("^(?:1|2|3)(?:\\.\\d)?$"),
-            "page-break-after", Pattern.compile("^always$"));
+    private static final Map<String, Pattern> ESTILOS = Map.ofEntries(
+            Map.entry("text-align", Pattern.compile("^(left|right|center|justify)$")),
+            Map.entry("font-weight", Pattern.compile("^(normal|bold|[1-9]00)$")),
+            Map.entry("font-style", Pattern.compile("^(normal|italic)$")),
+            Map.entry("text-decoration", Pattern.compile("^(none|underline|line-through)$")),
+            Map.entry("font-family", Pattern.compile("^[a-zA-Z0-9 ,'-]{1,80}$")),
+            Map.entry("font-size", Pattern.compile("^(?:[1-9]|[1-9][0-9])(?:px|pt|em|rem|%)$")),
+            Map.entry("color", COR),
+            Map.entry("background-color", COR),
+            Map.entry("line-height", Pattern.compile("^(?:1|2|3)(?:\\.\\d)?$")),
+            Map.entry("page-break-after", Pattern.compile("^always$")),
+            // Recuo do parágrafo aplicado pelos botões de recuo e pela tecla Tab do editor (em níveis de 2em).
+            Map.entry("margin-left", RECUO));
 
     private ConteudoDocumento() {
     }

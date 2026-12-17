@@ -12,6 +12,7 @@ const allowedStyles: Record<string, RegExp> = {
   'color': /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/,
   'background-color': /^(#[0-9a-fA-F]{3,8}|rgba?\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*(,\s*(0|1|0?\.\d+)\s*)?\))$/,
   'line-height': /^(?:1|2|3)(?:\.\d)?$/,
+  'margin-left': /^(2|4|6|8|10|12|14|16|18|20)em$/,
 };
 
 export function parseAllowedStyles(styleText: string): Array<[string, string]> {

@@ -22,7 +22,7 @@ Esta primeira versão estabelece a fundação técnica:
 - cadastro institucional exige nome, login no padrão `primeironome.ultimonome`, CPF validado e cargo; e-mail e matrícula são opcionais;
 - autenticação utiliza somente o login; o tipo da conta não concede permissões, mas apenas contas do tipo Administrador (com MFA obrigatório) podem receber permissões administrativas;
 - barra superior institucional com nome, brasão configurável, setor atual, usuário e saída; menu lateral recolhível concentra as funcionalidades;
-- configurações gerais versionadas para razão social, CNPJ, endereço, telefone, e-mails, site e brasão persistente;
+- configurações gerais versionadas para nome do Estado (primeira linha do cabeçalho de todos os documentos, ex.: "Estado do Rio de Janeiro"), razão social, CNPJ, endereço, telefone, e-mails, site e brasão persistente;
 - setores com situação Ativo, Apenas leitura ou Inativo; em Apenas leitura o setor apenas consulta os documentos que já recebeu ou enviou — não envia, não recebe, não assina, não responde nem registra ciência — e deixa de aparecer como destinatário;
 - vínculos usuário-setor permanentes para fins históricos: podem ser inativados e reativados, mas nunca excluídos;
 - relatório de auditoria "Usuários do setor" (Auditoria › Usuários do setor, permissão `audit.read`): lista os usuários ativos e/ou inativos de qualquer setor, com motivo da inatividade, situação da conta e do vínculo, verificação em duas etapas, último acesso e permissões no setor, exportável em CSV e sem CPF;
@@ -42,7 +42,7 @@ Esta primeira versão estabelece a fundação técnica:
 - o envio de anexos aos documentos foi retirado; anexos registrados anteriormente continuam preservados, com download autorizado e hash incorporado à assinatura;
 - editor de conteúdo formatado com títulos, estilos, alinhamento, listas, links, tabelas e imagens locais sanitizadas;
 - geração de PDF A4 com fonte incorporada, cabeçalho e brasão institucionais, identificação do tipo, número e sigla de origem, destinatários, assunto, elaborador, assinaturas e paginação;
-- assinatura eletrônica institucional vinculada criptograficamente à versão exata do documento, com trilha de auditoria, código de autenticidade, QR Code e validador público sem exposição do conteúdo;
+- assinatura eletrônica institucional vinculada criptograficamente à versão exata do documento, com trilha de auditoria, código de autenticidade, QR Code e validador público sem exposição do conteúdo; o quadro de autenticidade (QR Code e código) fica sempre no pé da última página, logo acima do rodapé, e vai sozinho para uma nova página quando não cabe abaixo do conteúdo; o validador mostra todos os assinantes do documento (nome, cargo, setor, data e situação de cada assinatura), sem expor o código de validação das demais; quando o documento é cancelado, todas as suas assinaturas passam a constar como inválidas no validador;
 - primeira visualização registrada internamente por usuário e setor, para controle de não lidos e auditoria, sem exibir no documento a lista de quem o visualizou;
 - painel inicial alimentado por dados reais do setor ativo, com não lidos, ciências pendentes, prazos em até sete dias, rascunhos e recebimentos recentes;
 - acesso direto ao Início pela barra superior e central de notificações do setor, com alertas de documentos não lidos, prazos próximos e vencidos;

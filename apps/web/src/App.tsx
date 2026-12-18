@@ -26,7 +26,7 @@ interface SessionResponse {
   expiresAt: string;
   pendingConsentTerm?: { id: string; version: number; title: string; content: string; publishedAt: string } | null;
 }
-interface Branding { legalName: string; crestUrl: string | null }
+interface Branding { legalName: string; stateName: string | null; crestUrl: string | null }
 
 function PasswordField({ id, name, autoComplete, value, onChange, minLength, maxLength, placeholder }: { id: string; name: string; autoComplete: string; value?: string; onChange?: (value: string) => void; minLength?: number; maxLength: number; placeholder?: string }) {
   const [visible, setVisible] = useState(false);
@@ -128,7 +128,7 @@ async function getSession(): Promise<SessionResponse | null> {
 }
 // Brasão estático (public/brasao.png): usado enquanto a API não responde ou se nenhum brasão foi enviado.
 const staticCrestUrl = '/brasao.png';
-const defaultBranding: Branding = { legalName: 'Prefeitura Municipal de Paraíba do Sul', crestUrl: staticCrestUrl };
+const defaultBranding: Branding = { legalName: 'Prefeitura Municipal de Paraíba do Sul', stateName: 'Estado do Rio de Janeiro', crestUrl: staticCrestUrl };
 /** Falha de rede ou erro do servidor (502/503/504 do proxy quando a API está fora do ar). */
 function isServiceUnavailable(error: unknown) {
   return error instanceof ApiError && (error.status === 0 || error.status >= 500);
@@ -166,7 +166,7 @@ function ServiceUnavailable({ onRetry }: { onRetry: () => Promise<void> }) {
 async function getBranding(): Promise<Branding> {
   try {
     const result = await api<Partial<Branding>>('/v1/institution/branding', { cacheMs: 5 * 60_000 });
-    return { legalName: result.legalName || defaultBranding.legalName, crestUrl: result.crestUrl || staticCrestUrl };
+    return { legalName: result.legalName || defaultBranding.legalName, stateName: result.stateName || defaultBranding.stateName, crestUrl: result.crestUrl || staticCrestUrl };
   } catch { return defaultBranding; }
 }
 

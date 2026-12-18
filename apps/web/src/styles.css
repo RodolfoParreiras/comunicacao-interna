@@ -540,6 +540,7 @@ main { min-width: 0; }
 .official-preview-brand strong { font-size: 0.9rem; }
 .official-preview-brand b { font-size: 0.8rem; }
 .official-preview-brand small { font-size: 0.78rem; }
+.official-preview-brand .official-preview-state { font-size: 0.76rem; letter-spacing: 0.01em; }
 .official-preview-identifier { display: grid; gap: 8px; margin: 22px 0 18px; }
 .official-preview-identifier > b { text-align: right; font-size: 0.8rem; }
 .official-document-preview > p { margin: 8px 0; }
@@ -555,6 +556,9 @@ main { min-width: 0; }
 .official-preview-author { margin-top: 26px !important; color: #475569; font-size: 0.78rem; }
 .official-preview-attachments { color: #475569; font-size: 0.78rem; }
 .official-preview-verification { display: grid; grid-template-columns: 96px minmax(0, 1fr); align-items: center; gap: 16px; margin-top: 20px; color: #172033; line-height: 1.35; }
+/* Como no PDF, a validação de autenticidade fica sempre no pé do documento; o espaço reservado evita sobrepor o conteúdo. */
+.official-document-preview.with-verification { position: relative; padding-bottom: 180px; }
+.official-document-preview.with-verification > .official-preview-verification { position: absolute; left: 56px; right: 56px; bottom: 54px; margin: 0; }
 .official-preview-verification img { width: 96px; height: 96px; object-fit: contain; image-rendering: pixelated; }
 .official-preview-verification > div { min-width: 0; display: grid; gap: 5px; }
 .official-preview-verification strong { font-size: 0.78rem; }
@@ -716,6 +720,8 @@ main { min-width: 0; }
   .official-preview-brand > img, .official-preview-brand > span { width: 48px; height: 48px; flex-basis: 48px; }
   .official-preview-verification { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
   .official-preview-verification img { width: 72px; height: 72px; }
+  .official-document-preview.with-verification { padding-bottom: 150px; }
+  .official-document-preview.with-verification > .official-preview-verification { left: 24px; right: 24px; bottom: 36px; }
   .official-preview-verification a { overflow-wrap: anywhere; }
   .document-attachments-heading { align-items: stretch; flex-direction: column; }
   .document-actions { align-items: stretch; flex-direction: column; }
@@ -1234,3 +1240,15 @@ em.read-only-badge { font-style: normal; }
 .cancel-document-dialog textarea:focus { outline: 3px solid #2563eb20; border-color: #2563eb; }
 .cancel-document-dialog form > footer .danger-action { background: #b91c1c; color: white; }
 .cancel-document-dialog.signature-password-dialog form > footer button.danger-action:hover:not(:disabled) { background: #991b1b; }
+
+/* Validador público: todas as assinaturas do documento */
+.validation-signers { margin-top: 1.25rem; }
+.validation-signers h2 { margin: 0 0 0.6rem; color: #12365f; font-size: 1rem; }
+.validation-signers ol { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.validation-signers li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0.2rem 0.75rem; padding: 0.75rem 0.85rem; border: 1px solid #dce3ec; border-radius: 8px; background: #f8fafc; }
+.validation-signers li strong { color: #172033; font-size: 0.9rem; }
+.validation-signers li span, .validation-signers li small { grid-column: 1; color: #475569; font-size: 0.8rem; }
+.validation-signers li small { color: #64748b; font-size: 0.75rem; }
+.validation-signers li b { grid-column: 2; grid-row: 1 / span 3; align-self: center; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; }
+.validation-signers li.valid b { color: #166534; background: #dcfce7; }
+.validation-signers li.invalid b { color: #991b1b; background: #fee2e2; }

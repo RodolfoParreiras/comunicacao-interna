@@ -39,8 +39,9 @@ import br.gov.pmps.comunicacao.documento.ModelosDocumento.DetalheDocumento;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.InstituicaoDocumento;
 
 /**
- * PDF oficial em A4: cabeçalho institucional com brasão em todas as páginas, identificação, destinatários,
- * conteúdo, assinaturas, elaborador, QR Code de validação e rodapé com endereço, telefone e paginação.
+ * PDF oficial em A4: cabeçalho institucional (Estado, instituição, secretaria e setor) com brasão em todas as páginas,
+ * identificação, destinatários, conteúdo, assinaturas, elaborador, QR Code de validação no pé da última página e rodapé
+ * com endereço, telefone e paginação.
  */
 public final class GeradorPdfDocumento {
 
@@ -52,6 +53,7 @@ public final class GeradorPdfDocumento {
     private static final Color DISCRETO = Color.decode("#64748b");
     private static final Color LINHA = Color.decode("#94a3b8");
     private static final Color CANCELADO = Color.decode("#b91c1c");
+    private static final float ESPACO_ANTES_VALIDACAO = 10;
 
     private record Fontes(BaseFont regular, BaseFont negrito, BaseFont italico, BaseFont negritoItalico) {
 
@@ -127,7 +129,7 @@ public final class GeradorPdfDocumento {
             documento.add(paragrafo(new Phrase(elaborador, fontes.fonte(fontes.regular(), 8.5f, SECUNDARIO)), Element.ALIGN_LEFT, 16, 0));
 
             if (!validas.isEmpty()) {
-                documento.add(quadroValidacao(validas.get(0).codigoValidacao(), urlBaseValidacao, fontes));
+                fixarAcimaDoRodape(documento, escritor, quadroValidacao(validas.get(0).codigoValidacao(), urlBaseValidacao, fontes));
             }
             documento.close();
             return paginar(conteudo.toByteArray(), instituicao.razaoSocial(), rodape, fontes, detalhe.cancelamento() != null);
@@ -230,8 +232,6 @@ public final class GeradorPdfDocumento {
         PdfPTable quadro = new PdfPTable(new float[] { 86, LARGURA_UTIL - 86 });
         quadro.setTotalWidth(LARGURA_UTIL);
         quadro.setLockedWidth(true);
-        quadro.setSpacingBefore(10);
-        quadro.setKeepTogether(true);
         Image qr = Image.getInstance(GeradorQrCode.png(url, 120));
         qr.scaleAbsolute(74, 74);
         PdfPCell celulaQr = new PdfPCell(qr, false);
@@ -249,6 +249,20 @@ public final class GeradorPdfDocumento {
         texto.addElement(endereco);
         quadro.addCell(texto);
         return quadro;
+    }
+
+    /**
+     * Desenha o quadro de autenticidade encostado na margem inferior da última página, logo acima do rodapé.
+     * Se não couber abaixo do conteúdo da página atual, vai sozinho para uma nova página, também no pé.
+     */
+    private static void fixarAcimaDoRodape(Document documento, PdfWriter escritor, PdfPTable quadro) {
+        float altura = quadro.getTotalHeight();
+        float base = documento.bottomMargin();
+        if (escritor.getVerticalPosition(true) - ESPACO_ANTES_VALIDACAO < base + altura) {
+            documento.newPage();
+            escritor.setPageEmpty(false);
+        }
+        quadro.writeSelectedRows(0, -1, documento.leftMargin(), base + altura, escritor.getDirectContent());
     }
 
     /**
@@ -350,9 +364,12 @@ public final class GeradorPdfDocumento {
                     // Brasão inválido não impede a emissão.
                 }
             }
-            linha(camada, instituicao.razaoSocial().toUpperCase(Locale.ROOT), fontes.negrito(), 10, topo - 47);
-            linha(camada, detalhe.nomeSecretariaOrigem().toUpperCase(Locale.ROOT), fontes.negrito(), 9, topo - 62);
-            linha(camada, detalhe.nomeSetorOrigem().toUpperCase(Locale.ROOT), fontes.regular(), 9, topo - 77);
+            if (instituicao.nomeEstado() != null && !instituicao.nomeEstado().isBlank()) {
+                linha(camada, instituicao.nomeEstado().toUpperCase(Locale.ROOT), fontes.regular(), 9, topo - 36);
+            }
+            linha(camada, instituicao.razaoSocial().toUpperCase(Locale.ROOT), fontes.negrito(), 10, topo - 50);
+            linha(camada, detalhe.nomeSecretariaOrigem().toUpperCase(Locale.ROOT), fontes.negrito(), 9, topo - 64);
+            linha(camada, detalhe.nomeSetorOrigem().toUpperCase(Locale.ROOT), fontes.regular(), 9, topo - 78);
             camada.saveState();
             camada.setColorStroke(LINHA);
             camada.setLineWidth(0.7f);

@@ -70,7 +70,8 @@ public class ControladorOrganizacao {
     @GetMapping("/institution/branding")
     public Map<String, Object> marca() {
         MarcaInstitucional marca = organizacao.obterMarca();
-        return Mapas.de("legalName", marca.razaoSocial(), "crestUrl", marca.arquivoBrasao() != null ? "/api/v1/institution/crest" : null);
+        return Mapas.de("legalName", marca.razaoSocial(), "stateName", marca.nomeEstado(), "crestUrl",
+                marca.arquivoBrasao() != null ? "/api/v1/institution/crest" : null);
     }
 
     @GetMapping("/institution/crest")
@@ -94,7 +95,7 @@ public class ControladorOrganizacao {
         acesso.exigirOrigem(requisicao);
         Ator ator = acesso.exigirAtor(requisicao, INSTITUICAO);
         Instituicao dados = Validacao.validar(() -> lerInstituicao(Validacao.objeto(corpo, "legalName", "taxId", "street", "number", "complement", "district", "city", "state",
-                "postalCode", "phone", "emails", "site")), "Configurações institucionais inválidas.");
+                "stateName", "postalCode", "phone", "emails", "site")), "Configurações institucionais inválidas.");
         organizacao.atualizarInstituicao(dados, ator);
         return ResponseEntity.noContent().build();
     }
@@ -329,6 +330,7 @@ public class ControladorOrganizacao {
                 nome(objeto, "district"),
                 nome(objeto, "city"),
                 Validacao.texto(objeto, "state").aparar().maiusculo().tamanho(2, 2).valor(),
+                nome(objeto, "stateName"),
                 Validacao.texto(objeto, "postalCode").transformar(valor -> valor.replaceAll("\\D", "")).padrao(Pattern.compile("^\\d{8}$")).valor(),
                 Validacao.texto(objeto, "phone").aparar().tamanho(8, 30).valor(),
                 emails,

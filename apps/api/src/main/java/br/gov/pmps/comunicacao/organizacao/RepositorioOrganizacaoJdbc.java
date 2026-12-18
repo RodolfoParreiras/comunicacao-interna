@@ -85,12 +85,12 @@ public class RepositorioOrganizacaoJdbc implements RepositorioOrganizacao {
                 .query((l, n) -> new PermissaoConcedida(l.getString("user_id"), l.getString("unit_id"), l.getString("code")))
                 .list();
         Instituicao instituicao = banco.sql("""
-                select legal_name, tax_id, street, number, complement, district, city, state, postal_code, phone, emails::text as emails,
+                select legal_name, tax_id, street, number, complement, district, city, state, state_name, postal_code, phone, emails::text as emails,
                        site, crest_file_name, crest_mime_type
                 from institution_settings where id = 'default'
                 """)
                 .query((l, n) -> new Instituicao(l.getString("legal_name"), l.getString("tax_id"), l.getString("street"), l.getString("number"),
-                        l.getString("complement"), l.getString("district"), l.getString("city"), l.getString("state"), l.getString("postal_code"),
+                        l.getString("complement"), l.getString("district"), l.getString("city"), l.getString("state"), l.getString("state_name"), l.getString("postal_code"),
                         l.getString("phone"), lerEmails(l.getString("emails")), l.getString("site"), l.getString("crest_file_name"),
                         l.getString("crest_mime_type")))
                 .optional()
@@ -119,8 +119,9 @@ public class RepositorioOrganizacaoJdbc implements RepositorioOrganizacao {
 
     @Override
     public MarcaInstitucional obterMarca() {
-        return banco.sql("select legal_name, crest_file_name, crest_mime_type from institution_settings where id = 'default'")
-                .query((l, n) -> new MarcaInstitucional(l.getString("legal_name"), l.getString("crest_file_name"), l.getString("crest_mime_type")))
+        return banco.sql("select legal_name, state_name, crest_file_name, crest_mime_type from institution_settings where id = 'default'")
+                .query((l, n) -> new MarcaInstitucional(l.getString("legal_name"), l.getString("state_name"), l.getString("crest_file_name"),
+                        l.getString("crest_mime_type")))
                 .optional()
                 .orElse(MarcaInstitucional.padrao());
     }
@@ -129,13 +130,13 @@ public class RepositorioOrganizacaoJdbc implements RepositorioOrganizacao {
     public void atualizarInstituicao(Instituicao dados, Ator ator) {
         transacao.executeWithoutResult(estado -> {
             banco.sql("""
-                    insert into institution_settings (id, legal_name, tax_id, street, number, complement, district, city, state, postal_code,
-                                                      phone, emails, site, updated_by_user_id)
-                    values ('default', :razao, :cnpj, :logradouro, :numero, :complemento, :bairro, :cidade, :uf, :cep, :telefone,
+                    insert into institution_settings (id, legal_name, tax_id, street, number, complement, district, city, state, state_name,
+                                                      postal_code, phone, emails, site, updated_by_user_id)
+                    values ('default', :razao, :cnpj, :logradouro, :numero, :complemento, :bairro, :cidade, :uf, :estado, :cep, :telefone,
                             :emails::jsonb, :site, :usuario::uuid)
                     on conflict (id) do update set legal_name = excluded.legal_name, tax_id = excluded.tax_id, street = excluded.street,
                         number = excluded.number, complement = excluded.complement, district = excluded.district, city = excluded.city,
-                        state = excluded.state, postal_code = excluded.postal_code, phone = excluded.phone, emails = excluded.emails,
+                        state = excluded.state, state_name = excluded.state_name, postal_code = excluded.postal_code, phone = excluded.phone, emails = excluded.emails,
                         site = excluded.site, updated_by_user_id = excluded.updated_by_user_id, updated_at = :agora
                     """)
                     .param("razao", dados.razaoSocial())
@@ -146,6 +147,7 @@ public class RepositorioOrganizacaoJdbc implements RepositorioOrganizacao {
                     .param("bairro", dados.bairro())
                     .param("cidade", dados.cidade())
                     .param("uf", dados.uf())
+                    .param("estado", dados.nomeEstado())
                     .param("cep", dados.cep())
                     .param("telefone", dados.telefone())
                     .param("emails", Json.escrever(dados.emails()))

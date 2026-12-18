@@ -93,6 +93,40 @@ class GeradorPdfDocumentoTest {
     }
 
     @Test
+    void imprimeOEstadoNoCabecalhoDeTodasAsPaginas() throws Exception {
+        String paragrafos = IntStream.rangeClosed(1, 45).mapToObj(indice -> "<p>Parágrafo " + indice + " do documento.</p>").collect(Collectors.joining());
+        byte[] pdf = GeradorPdfDocumento.gerar(detalhe(paragrafos, List.of(), false, List.of(destinatario("Destino"))), INSTITUICAO, RODAPE, null,
+                "http://localhost:8888");
+        try (PdfReader leitor = new PdfReader(pdf)) {
+            PdfTextExtractor extrator = new PdfTextExtractor(leitor);
+            assertThat(leitor.getNumberOfPages()).isGreaterThan(1);
+            for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
+                assertThat(extrator.getTextFromPage(pagina)).contains("ESTADO DO RIO DE JANEIRO", "PREFEITURA MUNICIPAL DE PARAÍBA DO SUL");
+            }
+        }
+    }
+
+    @Test
+    void mantemAValidacaoDeAutenticidadeSomenteNoPeDaUltimaPagina() throws Exception {
+        AssinaturaRegistrada assinatura = new AssinaturaRegistrada("Adriani Pedroso", "Subsecretário", "Subsecretaria", "ABCDEF1234567890",
+                Instant.parse("2026-08-28T12:30:00Z"), true);
+        for (int quantidade : new int[] { 1, 20, 30, 38, 45 }) {
+            String paragrafos = IntStream.rangeClosed(1, quantidade).mapToObj(indice -> "<p>Parágrafo " + indice + " do documento.</p>")
+                    .collect(Collectors.joining());
+            byte[] pdf = GeradorPdfDocumento.gerar(detalhe(paragrafos, List.of(assinatura), false, List.of(destinatario("Destino"))), INSTITUICAO, RODAPE,
+                    null, "http://localhost:8888");
+            try (PdfReader leitor = new PdfReader(pdf)) {
+                PdfTextExtractor extrator = new PdfTextExtractor(leitor);
+                int ultima = leitor.getNumberOfPages();
+                assertThat(extrator.getTextFromPage(ultima)).contains("Código de autenticidade: ABCDEF1234567890");
+                for (int pagina = 1; pagina < ultima; pagina++) {
+                    assertThat(extrator.getTextFromPage(pagina)).doesNotContain("Código de autenticidade");
+                }
+            }
+        }
+    }
+
+    @Test
     void marcaODocumentoCanceladoComMotivoEMarcaDaguaEmTodasAsPaginas() throws Exception {
         String paragrafos = IntStream.rangeClosed(1, 45).mapToObj(indice -> "<p>Parágrafo " + indice + " do documento cancelado.</p>")
                 .collect(Collectors.joining());

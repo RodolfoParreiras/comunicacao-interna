@@ -124,6 +124,7 @@ public final class ModelosDocumento {
             @JsonProperty("legalName") String razaoSocial,
             @JsonProperty("city") String cidade,
             @JsonProperty("state") String uf,
+            @JsonProperty("stateName") String nomeEstado,
             @JsonProperty("hasCrest") boolean possuiBrasao) {
     }
 
@@ -287,7 +288,18 @@ public final class ModelosDocumento {
             @JsonProperty("signerJobTitle") String cargoAssinante,
             @JsonProperty("signedAt") Instant assinadoEm,
             @JsonProperty("contentHash") String hashConteudo,
-            @JsonProperty("documentCancelledAt") Instant documentoCanceladoEm) {
+            @JsonProperty("documentCancelledAt") Instant documentoCanceladoEm,
+            @JsonProperty("signatures") List<AssinanteValidado> assinaturas) {
+    }
+
+    /** Cada assinatura do documento no validador público, sem o código de validação das demais. */
+    public record AssinanteValidado(
+            @JsonProperty("signerName") String nomeAssinante,
+            @JsonProperty("signerJobTitle") String cargoAssinante,
+            @JsonProperty("signerUnitName") String setorAssinante,
+            @JsonProperty("signedAt") Instant assinadoEm,
+            @JsonProperty("valid") boolean valida,
+            @JsonProperty("current") boolean consultada) {
     }
 
     /** Instituição usada no cabeçalho do documento (vigente nos rascunhos, retratada no envio dos enviados). */
@@ -296,10 +308,16 @@ public final class ModelosDocumento {
             @JsonProperty("city") String cidade,
             @JsonProperty("state") String uf,
             @JsonProperty("crestFileName") String arquivoBrasao,
-            @JsonProperty("crestMimeType") String tipoBrasao) {
+            @JsonProperty("crestMimeType") String tipoBrasao,
+            @JsonProperty("stateName") String nomeEstado) {
 
         public static InstituicaoDocumento padrao() {
-            return new InstituicaoDocumento("Prefeitura Municipal de Paraíba do Sul", "Paraíba do Sul", "RJ", null, null);
+            return new InstituicaoDocumento("Prefeitura Municipal de Paraíba do Sul", "Paraíba do Sul", "RJ", null, null, "Estado do Rio de Janeiro");
+        }
+
+        /** Retratos emitidos antes do campo Estado não o têm: usam o nome do Estado vigente. */
+        public InstituicaoDocumento comEstadoPadrao(String nomeEstadoVigente) {
+            return nomeEstado != null ? this : new InstituicaoDocumento(razaoSocial, cidade, uf, arquivoBrasao, tipoBrasao, nomeEstadoVigente);
         }
     }
 

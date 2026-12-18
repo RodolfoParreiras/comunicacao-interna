@@ -15,7 +15,7 @@ interface Snapshot {
   memberships: Array<{ userId: string; unitId: string; isDefault: boolean; active: boolean }>;
   permissions: Array<{ id: string; code: string; category: string; name: string; description: string; basic: boolean; administrative: boolean }>;
   permissionGrants: Array<{ userId: string; unitId: string; permissionCode: string }>;
-  institution: { legalName: string; taxId: string; street: string; number: string; complement?: string; district: string; city: string; state: string; postalCode: string; phone: string; emails: string[]; site?: string; crestFileName: string | null; crestMimeType: string | null } | null;
+  institution: { legalName: string; taxId: string; street: string; number: string; complement?: string; district: string; city: string; state: string; stateName: string | null; postalCode: string; phone: string; emails: string[]; site?: string; crestFileName: string | null; crestMimeType: string | null } | null;
   retentionPolicy: { status: 'DRAFT' | 'ACTIVE'; documentRetentionYears?: number; auditRetentionYears?: number; authenticationRetentionDays?: number; sessionRetentionDays?: number; backupRetentionDays?: number; legalBasis?: string; effectiveFrom?: string; automaticDeletionEnabled: false } | null;
 }
 
@@ -243,7 +243,7 @@ export function OrganizationAdmin({ canManageUsers, canManageMemberships, canMan
     try {
       await api('/v1/organization/institution', { method: 'PUT', body: {
         legalName: form.get('legalName'), taxId: form.get('taxId'), street: form.get('street'), number: form.get('number'),
-        complement: form.get('complement') || undefined, district: form.get('district'), city: form.get('city'), state: form.get('state'),
+        complement: form.get('complement') || undefined, district: form.get('district'), city: form.get('city'), state: form.get('state'), stateName: form.get('stateName'),
         postalCode: form.get('postalCode'), phone: form.get('phone'),
         emails: String(form.get('emails') ?? '').split(',').map((email) => email.trim()).filter(Boolean), site: form.get('site') || undefined,
       } });
@@ -306,6 +306,7 @@ export function OrganizationAdmin({ canManageUsers, canManageMemberships, canMan
       {activeModule === 'general' && <div className="configuration-module">
         <div className="general-workspace"><div className="admin-grid single"><form className="institution-form" onSubmit={(event) => void saveInstitution(event)}>
           <div className="form-heading"><h3>Dados da instituição</h3><p>Identificação e endereço impressos no cabeçalho dos documentos.</p></div>
+          <label className="span-2">Estado<input name="stateName" required minLength={2} maxLength={160} placeholder="Estado do Rio de Janeiro" defaultValue={data.institution?.stateName ?? 'Estado do Rio de Janeiro'} /><small>Impresso na primeira linha do cabeçalho de todos os documentos.</small></label>
           <label className="span-2">Razão Social<input name="legalName" required minLength={2} maxLength={160} defaultValue={data.institution?.legalName ?? 'Prefeitura Municipal de Paraíba do Sul'} /></label>
           <label className="span-2">CNPJ<input name="taxId" required inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={formatCnpj(data.institution?.taxId ?? '')} onChange={(event) => { event.currentTarget.value = formatCnpj(event.currentTarget.value); }} /></label>
           <label className="span-2">Logradouro<input name="street" required maxLength={160} defaultValue={data.institution?.street ?? ''} /></label>

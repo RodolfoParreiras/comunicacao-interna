@@ -84,6 +84,7 @@ public final class ModelosOrganizacao {
             @JsonProperty("district") String bairro,
             @JsonProperty("city") String cidade,
             @JsonProperty("state") String uf,
+            @JsonProperty("stateName") String nomeEstado,
             @JsonProperty("postalCode") String cep,
             @JsonProperty("phone") String telefone,
             @JsonProperty("emails") List<String> emails,
@@ -125,9 +126,9 @@ public final class ModelosOrganizacao {
         }
     }
 
-    public record MarcaInstitucional(String razaoSocial, String arquivoBrasao, String tipoBrasao) {
+    public record MarcaInstitucional(String razaoSocial, String nomeEstado, String arquivoBrasao, String tipoBrasao) {
         public static MarcaInstitucional padrao() {
-            return new MarcaInstitucional("Prefeitura Municipal de Paraíba do Sul", null, null);
+            return new MarcaInstitucional("Prefeitura Municipal de Paraíba do Sul", "Estado do Rio de Janeiro", null, null);
         }
     }
 

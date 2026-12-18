@@ -33,6 +33,7 @@ import br.gov.pmps.comunicacao.comum.Textos;
 import br.gov.pmps.comunicacao.documento.IntegridadeAssinatura.ConteudoAssinado;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Anexo;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.AnexoArmazenado;
+import br.gov.pmps.comunicacao.documento.ModelosDocumento.AssinanteValidado;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Assinado;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.Cancelamento;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.AssinaturaPendente;
@@ -696,51 +697,82 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
 
     @Override
     public ValidacaoAssinatura validarAssinatura(String codigo) {
-        record Assinatura(String codigo, String assinanteId, String nome, String cargo, Instant assinadoEm, Instant revogadoEm, String hash,
-                String prova, String documentoId, String tipoId, String numero, String retrato, String assunto, Instant prazo, boolean todos,
-                String nivel, String origemId, String versaoId, String conteudo, String nomeTipo, String nomeSetor, String nomeSecretaria,
-                Instant canceladoEm) {
+        record Documento(String id, String tipoId, String numero, String retrato, String assunto, Instant prazo, boolean todos, String nivel,
+                String origemId, String nomeTipo, String nomeSetor, String nomeSecretaria, Instant canceladoEm) {
         }
-        Assinatura a = banco.sql("""
-                select ds.validation_code, ds.signer_user_id, ds.signer_name, ds.signer_job_title, ds.signed_at, ds.revoked_at, ds.content_hash,
-                       ds.signature_proof, d.id as document_id, d.document_type_id, d.document_number, d.issued_snapshot::text as issued_snapshot,
-                       d.subject, d.deadline, d.send_to_all_units, d.access_level::text as access_level, d.origin_unit_id, dv.id as version_id,
-                       dv.content, dt.name as type_name, u.name as unit_name, s.name as secretariat_name, d.cancelled_at
+        record Assinatura(String codigo, String assinanteId, String nome, String cargo, String setor, Instant assinadoEm, Instant revogadoEm,
+                String hash, String prova, String versaoId, String conteudo) {
+        }
+        Documento d = banco.sql("""
+                select d.id, d.document_type_id, d.document_number, d.issued_snapshot::text as issued_snapshot, d.subject, d.deadline,
+                       d.send_to_all_units, d.access_level::text as access_level, d.origin_unit_id, dt.name as type_name, u.name as unit_name,
+                       s.name as secretariat_name, d.cancelled_at
                 from document_signatures ds
                 inner join documents d on ds.document_id = d.id
-                inner join document_versions dv on ds.document_version_id = dv.id
                 inner join document_types dt on d.document_type_id = dt.id
                 inner join units u on d.origin_unit_id = u.id
                 inner join secretariats s on u.secretariat_id = s.id
                 where ds.validation_code = :codigo limit 1
                 """).param("codigo", codigo)
-                .query((l, n) -> new Assinatura(l.getString("validation_code"), l.getString("signer_user_id"), l.getString("signer_name"),
-                        l.getString("signer_job_title"), ler(l, "signed_at"), ler(l, "revoked_at"), l.getString("content_hash"),
-                        l.getString("signature_proof"), l.getString("document_id"), l.getString("document_type_id"), l.getString("document_number"),
+                .query((l, n) -> new Documento(l.getString("id"), l.getString("document_type_id"), l.getString("document_number"),
                         l.getString("issued_snapshot"), l.getString("subject"), ler(l, "deadline"), l.getBoolean("send_to_all_units"),
-                        l.getString("access_level"), l.getString("origin_unit_id"), l.getString("version_id"), l.getString("content"),
-                        l.getString("type_name"), l.getString("unit_name"), l.getString("secretariat_name"), ler(l, "cancelled_at")))
+                        l.getString("access_level"), l.getString("origin_unit_id"), l.getString("type_name"), l.getString("unit_name"),
+                        l.getString("secretariat_name"), ler(l, "cancelled_at")))
                 .optional()
                 .orElse(null);
-        if (a == null) {
+        if (d == null) {
             return null;
         }
-        List<String> destinatarios = banco.sql("select unit_id, user_id from document_recipients where document_id = :id::uuid").param("id", a.documentoId())
+        // Todas as assinaturas do documento: o validador mostra cada assinante, e cada uma é conferida separadamente.
+        List<Assinatura> assinaturas = banco.sql("""
+                select ds.validation_code, ds.signer_user_id, ds.signer_name, ds.signer_job_title, su.name as signer_unit_name, ds.signed_at,
+                       ds.revoked_at, ds.content_hash, ds.signature_proof, dv.id as version_id, dv.content
+                from document_signatures ds
+                inner join document_versions dv on ds.document_version_id = dv.id
+                left join units su on ds.signer_unit_id = su.id
+                where ds.document_id = :id::uuid
+                order by ds.signed_at, ds.validation_code
+                """).param("id", d.id())
+                .query((l, n) -> new Assinatura(l.getString("validation_code"), l.getString("signer_user_id"), l.getString("signer_name"),
+                        l.getString("signer_job_title"), l.getString("signer_unit_name"), ler(l, "signed_at"), ler(l, "revoked_at"),
+                        l.getString("content_hash"), l.getString("signature_proof"), l.getString("version_id"), l.getString("content")))
+                .list();
+        List<String> destinatarios = banco.sql("select unit_id, user_id from document_recipients where document_id = :id::uuid").param("id", d.id())
                 .query((l, n) -> l.getString("unit_id") + ":" + (l.getString("user_id") == null ? "" : l.getString("user_id"))).list();
-        List<String> anexos = banco.sql("select id, sha256 from document_attachments where document_id = :id::uuid").param("id", a.documentoId())
+        List<String> anexos = banco.sql("select id, sha256 from document_attachments where document_id = :id::uuid").param("id", d.id())
                 .query((l, n) -> l.getString("id") + ":" + l.getString("sha256")).list();
-        String hashAtual = IntegridadeAssinatura.hashConteudo(new ConteudoAssinado(a.documentoId(), a.versaoId(), a.tipoId(), a.assunto(),
-                a.conteudo(), a.prazo(), a.todos(), destinatarios, anexos, a.nivel(), a.origemId()));
-        String hashLegado = a.numero() == null ? null
-                : IntegridadeAssinatura.hashLegado(a.documentoId(), a.versaoId(), a.assunto(), a.conteudo(), a.numero(), a.nivel(), a.origemId());
-        String provaEsperada = IntegridadeAssinatura.prova(segredoAssinatura, a.hash(), a.assinanteId(), a.assinadoEm(), a.codigo());
-        boolean provaValida = IntegridadeAssinatura.provaConfere(a.prova(), provaEsperada);
-        boolean integra = a.hash().equals(hashAtual) || a.hash().equals(hashLegado);
-        RetratoEmissao retrato = a.retrato() == null ? null : Json.ler(a.retrato(), RetratoEmissao.class);
-        return new ValidacaoAssinatura(a.revogadoEm() == null && integra && provaValida, a.codigo(), a.numero(),
-                retrato != null ? retrato.nomeTipo() : a.nomeTipo(),
-                retrato != null ? retrato.nomeSecretariaOrigem() + " / " + retrato.nomeSetorOrigem() : a.nomeSecretaria() + " / " + a.nomeSetor(),
-                a.nome(), a.cargo(), a.assinadoEm(), a.hash(), a.canceladoEm());
+        RetratoEmissao retrato = d.retrato() == null ? null : Json.ler(d.retrato(), RetratoEmissao.class);
+        Map<String, String> setoresAssinantes = retrato == null || retrato.setoresAssinantes() == null ? Map.of() : retrato.setoresAssinantes();
+
+        Assinatura consultada = null;
+        boolean consultadaValida = false;
+        List<AssinanteValidado> assinantes = new ArrayList<>();
+        for (Assinatura a : assinaturas) {
+            String hashAtual = IntegridadeAssinatura.hashConteudo(new ConteudoAssinado(d.id(), a.versaoId(), d.tipoId(), d.assunto(),
+                    a.conteudo(), d.prazo(), d.todos(), destinatarios, anexos, d.nivel(), d.origemId()));
+            String hashLegado = d.numero() == null ? null
+                    : IntegridadeAssinatura.hashLegado(d.id(), a.versaoId(), d.assunto(), a.conteudo(), d.numero(), d.nivel(), d.origemId());
+            String provaEsperada = IntegridadeAssinatura.prova(segredoAssinatura, a.hash(), a.assinanteId(), a.assinadoEm(), a.codigo());
+            boolean integra = a.hash().equals(hashAtual) || a.hash().equals(hashLegado);
+            // Documento cancelado: as assinaturas perdem a validade, ainda que o conteúdo permaneça íntegro.
+            boolean valida = d.canceladoEm() == null && a.revogadoEm() == null && integra && IntegridadeAssinatura.provaConfere(a.prova(), provaEsperada);
+            boolean atual = a.codigo().equals(codigo);
+            if (atual) {
+                consultada = a;
+                consultadaValida = valida;
+            }
+            // Assinaturas revogadas não fazem parte do documento; só aparecem se for a própria assinatura consultada.
+            if (a.revogadoEm() == null || atual) {
+                assinantes.add(new AssinanteValidado(a.nome(), a.cargo(), setoresAssinantes.getOrDefault(a.codigo(), a.setor()), a.assinadoEm(), valida, atual));
+            }
+        }
+        if (consultada == null) {
+            return null;
+        }
+        return new ValidacaoAssinatura(consultadaValida, consultada.codigo(), d.numero(),
+                retrato != null ? retrato.nomeTipo() : d.nomeTipo(),
+                retrato != null ? retrato.nomeSecretariaOrigem() + " / " + retrato.nomeSetorOrigem() : d.nomeSecretaria() + " / " + d.nomeSetor(),
+                consultada.nome(), consultada.cargo(), consultada.assinadoEm(), consultada.hash(), d.canceladoEm(), List.copyOf(assinantes));
     }
 
     // ---------------------------------------------------------------- listagem
@@ -963,8 +995,9 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
         Map<String, String> setoresAssinantes = retrato == null || retrato.setoresAssinantes() == null ? Map.of() : retrato.setoresAssinantes();
         List<AssinaturaRegistrada> assinaturasExibidas = assinaturas.stream().map(a -> new AssinaturaRegistrada(a.nome(), a.cargo(),
                 setoresAssinantes.getOrDefault(a.codigo(), a.setor()), a.codigo(), a.assinadoEm(), a.revogadoEm() == null)).toList();
-        InstituicaoEmitida instituicaoEmitida = retrato == null ? null : new InstituicaoEmitida(retrato.instituicao().razaoSocial(),
-                retrato.instituicao().cidade(), retrato.instituicao().uf(), retrato.instituicao().arquivoBrasao() != null);
+        InstituicaoDocumento instituicaoRetratada = retrato == null ? null : completarEstado(retrato.instituicao());
+        InstituicaoEmitida instituicaoEmitida = instituicaoRetratada == null ? null : new InstituicaoEmitida(instituicaoRetratada.razaoSocial(),
+                instituicaoRetratada.cidade(), instituicaoRetratada.uf(), instituicaoRetratada.nomeEstado(), instituicaoRetratada.arquivoBrasao() != null);
 
         return new DetalheDocumento(linha.id(), linha.tipoId(), linha.numero(), linha.assunto(), ConteudoDocumento.sanitizar(versao.conteudo()),
                 versao.numero(), linha.status(), linha.nivel(), linha.prazo(), linha.todos(), linha.origemId(),
@@ -1144,7 +1177,7 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
             throw FalhaNegocio.naoEncontrado(NAO_ENCONTRADO);
         }
         String retrato = retratos.get(0);
-        return retrato == null ? instituicaoVigente() : Json.ler(retrato, RetratoEmissao.class).instituicao();
+        return retrato == null ? instituicaoVigente() : completarEstado(Json.ler(retrato, RetratoEmissao.class).instituicao());
     }
 
     @Override
@@ -1187,10 +1220,16 @@ public class RepositorioDocumentosJdbc implements RepositorioDocumentos {
                 .orElse(new RodapeDocumento(null, null));
     }
 
+    /** Documentos enviados antes do campo Estado não o têm no retrato: usam o nome do Estado vigente (como o rodapé). */
+    private InstituicaoDocumento completarEstado(InstituicaoDocumento retratada) {
+        return retratada.nomeEstado() != null ? retratada : retratada.comEstadoPadrao(instituicaoVigente().nomeEstado());
+    }
+
     private InstituicaoDocumento instituicaoVigente() {
-        return banco.sql("select legal_name, city, state, crest_file_name, crest_mime_type from institution_settings where id = 'default'")
+        return banco.sql("select legal_name, city, state, crest_file_name, crest_mime_type, state_name from institution_settings where id = 'default'")
                 .query((l, n) -> new InstituicaoDocumento(l.getString("legal_name"), l.getString("city"), l.getString("state"),
-                        l.getString("crest_file_name"), l.getString("crest_mime_type")))
+                        l.getString("crest_file_name"), l.getString("crest_mime_type"),
+                        l.getString("state_name") != null ? l.getString("state_name") : InstituicaoDocumento.padrao().nomeEstado()))
                 .optional()
                 .orElse(InstituicaoDocumento.padrao());
     }

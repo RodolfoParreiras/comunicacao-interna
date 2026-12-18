@@ -100,7 +100,10 @@ class DocumentosTest {
                 .quando("obterAnexo", a -> new AnexoArmazenado("arquivo.pdf", "arquivo.pdf", "application/pdf", 100))
                 .quando("validarAssinatura", a -> "ABCDEF1234567890".equals(a[0]) ? new ValidacaoAssinatura(true, (String) a[0], "1/2026",
                         "Comunicação Interna", "Secretaria / Setor", "Administrador", "Administrador", Instant.parse("2026-08-28T12:00:00Z"),
-                        "a".repeat(64), null) : null)
+                        "a".repeat(64), null, List.of(
+                                new ModelosDocumento.AssinanteValidado("Administrador", "Administrador", "Setor", Instant.parse("2026-08-28T12:00:00Z"), true, true),
+                                new ModelosDocumento.AssinanteValidado("Servidora Convidada", "Diretora", "Gabinete", Instant.parse("2026-08-28T13:00:00Z"), true, false)))
+                        : null)
                 .quando("listar", a -> {
                     FiltrosListagem recebidos = (FiltrosListagem) a[0];
                     filtros.set(recebidos);
@@ -322,6 +325,13 @@ class DocumentosTest {
         assertThat(AplicacaoTeste.json(resposta).get("valid").asBoolean()).isTrue();
         assertThat(AplicacaoTeste.json(resposta).get("signerName").asText()).isEqualTo("Administrador");
         assertThat(AplicacaoTeste.json(resposta).has("content")).isFalse();
+        // Todos os assinantes aparecem no validador, sem o código de validação das demais assinaturas.
+        var assinaturas = AplicacaoTeste.json(resposta).get("signatures");
+        assertThat(assinaturas).hasSize(2);
+        assertThat(assinaturas.get(1).get("signerName").asText()).isEqualTo("Servidora Convidada");
+        assertThat(assinaturas.get(1).get("signerUnitName").asText()).isEqualTo("Gabinete");
+        assertThat(assinaturas.get(1).get("current").asBoolean()).isFalse();
+        assertThat(assinaturas.get(1).has("validationCode")).isFalse();
     }
 
     @Test

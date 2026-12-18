@@ -93,7 +93,7 @@ class GeradorPdfDocumentoTest {
     }
 
     @Test
-    void imprimeOEstadoNoCabecalhoDeTodasAsPaginas() throws Exception {
+    void imprimeOEstadoNoCabecalhoDeTodasAsPaginasSemOSetor() throws Exception {
         String paragrafos = IntStream.rangeClosed(1, 45).mapToObj(indice -> "<p>Parágrafo " + indice + " do documento.</p>").collect(Collectors.joining());
         byte[] pdf = GeradorPdfDocumento.gerar(detalhe(paragrafos, List.of(), false, List.of(destinatario("Destino"))), INSTITUICAO, RODAPE, null,
                 "http://localhost:8888");
@@ -101,7 +101,8 @@ class GeradorPdfDocumentoTest {
             PdfTextExtractor extrator = new PdfTextExtractor(leitor);
             assertThat(leitor.getNumberOfPages()).isGreaterThan(1);
             for (int pagina = 1; pagina <= leitor.getNumberOfPages(); pagina++) {
-                assertThat(extrator.getTextFromPage(pagina)).contains("ESTADO DO RIO DE JANEIRO", "PREFEITURA MUNICIPAL DE PARAÍBA DO SUL");
+                assertThat(extrator.getTextFromPage(pagina)).contains("ESTADO DO RIO DE JANEIRO", "PREFEITURA MUNICIPAL DE PARAÍBA DO SUL")
+                        .doesNotContain("SETOR DE HOMOLOGAÇÃO");
             }
         }
     }

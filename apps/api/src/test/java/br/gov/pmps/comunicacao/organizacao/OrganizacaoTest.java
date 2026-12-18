@@ -293,14 +293,19 @@ class OrganizacaoTest {
     void salvaConfiguracoesGeraisValidasDaInstituicao() throws Exception {
         Map<String, Object> dados = Map.ofEntries(Map.entry("legalName", "Prefeitura Municipal de Paraíba do Sul"), Map.entry("taxId", "11.222.333/0001-81"),
                 Map.entry("street", "Rua Principal"), Map.entry("number", "1"), Map.entry("district", "Centro"), Map.entry("city", "Paraíba do Sul"),
-                Map.entry("state", "RJ"), Map.entry("stateName", "Estado do Rio de Janeiro"), Map.entry("postalCode", "25850-000"), Map.entry("phone", "(24) 0000-0000"),
+                Map.entry("state", "RJ"), Map.entry("postalCode", "25850-000"), Map.entry("phone", "(24) 0000-0000"),
                 Map.entry("emails", List.of("contato@pmps.gov.br")), Map.entry("site", "https://www.pmps.gov.br"));
         assertThat(status(aplicacao(true), autenticada(put("/api/v1/organization/institution"), dados))).isEqualTo(204);
 
-        // O nome do Estado do cabeçalho dos documentos é obrigatório.
-        Map<String, Object> semEstado = new java.util.HashMap<>(dados);
-        semEstado.remove("stateName");
-        assertThat(status(aplicacao(true), autenticada(put("/api/v1/organization/institution"), semEstado))).isEqualTo(400);
+        // A UF é uma das 27 unidades federativas; o nome do Estado não é enviado, é derivado dela.
+        Map<String, Object> ufInexistente = new java.util.HashMap<>(dados);
+        ufInexistente.put("state", "XX");
+        assertThat(status(aplicacao(true), autenticada(put("/api/v1/organization/institution"), ufInexistente))).isEqualTo(400);
+        Map<String, Object> comNomeEstado = new java.util.HashMap<>(dados);
+        comNomeEstado.put("stateName", "Estado do Rio de Janeiro");
+        assertThat(status(aplicacao(true), autenticada(put("/api/v1/organization/institution"), comNomeEstado))).isEqualTo(400);
+        assertThat(UnidadeFederativa.nomeEstado("RJ")).isEqualTo("Estado do Rio de Janeiro");
+        assertThat(UnidadeFederativa.siglas()).hasSize(27);
     }
 
     @Test

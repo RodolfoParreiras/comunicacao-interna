@@ -56,6 +56,13 @@ function SecretariatContactFields({ secretariat }: { secretariat?: Secretariat }
 
 function organizationChanged() { invalidate('/v1/documents/options'); notifyChange('organization'); }
 
+const brazilianStates: ReadonlyArray<readonly [string, string]> = [
+  ['AC', 'Acre'], ['AL', 'Alagoas'], ['AP', 'Amapá'], ['AM', 'Amazonas'], ['BA', 'Bahia'], ['CE', 'Ceará'], ['DF', 'Distrito Federal'],
+  ['ES', 'Espírito Santo'], ['GO', 'Goiás'], ['MA', 'Maranhão'], ['MT', 'Mato Grosso'], ['MS', 'Mato Grosso do Sul'], ['MG', 'Minas Gerais'],
+  ['PA', 'Pará'], ['PB', 'Paraíba'], ['PR', 'Paraná'], ['PE', 'Pernambuco'], ['PI', 'Piauí'], ['RJ', 'Rio de Janeiro'], ['RN', 'Rio Grande do Norte'],
+  ['RS', 'Rio Grande do Sul'], ['RO', 'Rondônia'], ['RR', 'Roraima'], ['SC', 'Santa Catarina'], ['SP', 'São Paulo'], ['SE', 'Sergipe'], ['TO', 'Tocantins'],
+];
+
 export type ConfigurationModule = 'general' | 'secretariats' | 'units' | 'users' | 'documentTypes' | 'consentTerms';
 
 function matchesSearch(query: string, values: Array<string | null | undefined>): boolean {
@@ -243,7 +250,7 @@ export function OrganizationAdmin({ canManageUsers, canManageMemberships, canMan
     try {
       await api('/v1/organization/institution', { method: 'PUT', body: {
         legalName: form.get('legalName'), taxId: form.get('taxId'), street: form.get('street'), number: form.get('number'),
-        complement: form.get('complement') || undefined, district: form.get('district'), city: form.get('city'), state: form.get('state'), stateName: form.get('stateName'),
+        complement: form.get('complement') || undefined, district: form.get('district'), city: form.get('city'), state: form.get('state'),
         postalCode: form.get('postalCode'), phone: form.get('phone'),
         emails: String(form.get('emails') ?? '').split(',').map((email) => email.trim()).filter(Boolean), site: form.get('site') || undefined,
       } });
@@ -306,7 +313,6 @@ export function OrganizationAdmin({ canManageUsers, canManageMemberships, canMan
       {activeModule === 'general' && <div className="configuration-module">
         <div className="general-workspace"><div className="admin-grid single"><form className="institution-form" onSubmit={(event) => void saveInstitution(event)}>
           <div className="form-heading"><h3>Dados da instituição</h3><p>Identificação e endereço impressos no cabeçalho dos documentos.</p></div>
-          <label className="span-2">Estado<input name="stateName" required minLength={2} maxLength={160} placeholder="Estado do Rio de Janeiro" defaultValue={data.institution?.stateName ?? 'Estado do Rio de Janeiro'} /><small>Impresso na primeira linha do cabeçalho de todos os documentos.</small></label>
           <label className="span-2">Razão Social<input name="legalName" required minLength={2} maxLength={160} defaultValue={data.institution?.legalName ?? 'Prefeitura Municipal de Paraíba do Sul'} /></label>
           <label className="span-2">CNPJ<input name="taxId" required inputMode="numeric" maxLength={18} placeholder="00.000.000/0000-00" defaultValue={formatCnpj(data.institution?.taxId ?? '')} onChange={(event) => { event.currentTarget.value = formatCnpj(event.currentTarget.value); }} /></label>
           <label className="span-2">Logradouro<input name="street" required maxLength={160} defaultValue={data.institution?.street ?? ''} /></label>
@@ -314,7 +320,7 @@ export function OrganizationAdmin({ canManageUsers, canManageMemberships, canMan
           <label>Complemento<input name="complement" maxLength={120} defaultValue={data.institution?.complement ?? ''} /></label>
           <label className="span-2">Bairro<input name="district" required maxLength={160} defaultValue={data.institution?.district ?? ''} /></label>
           <label>Cidade<input name="city" required maxLength={160} defaultValue={data.institution?.city ?? 'Paraíba do Sul'} /></label>
-          <label>UF<input name="state" required minLength={2} maxLength={2} defaultValue={data.institution?.state ?? 'RJ'} /></label>
+          <label>UF<select name="state" required defaultValue={data.institution?.state ?? 'RJ'}>{brazilianStates.map(([code, name]) => <option key={code} value={code}>{code} - {name}</option>)}</select></label>
           <label>CEP<input name="postalCode" required inputMode="numeric" maxLength={9} placeholder="00000-000" defaultValue={formatPostalCode(data.institution?.postalCode ?? '')} onChange={(event) => { event.currentTarget.value = formatPostalCode(event.currentTarget.value); }} /></label>
           <label>Telefone<input name="phone" required inputMode="tel" maxLength={15} placeholder="(00) 00000-0000" defaultValue={formatPhone(data.institution?.phone ?? '')} onChange={(event) => { event.currentTarget.value = formatPhone(event.currentTarget.value); }} /></label>
           <label className="span-2">E-mails institucionais<input name="emails" type="text" required placeholder="contato@prefeitura.gov.br, protocolo@prefeitura.gov.br" defaultValue={data.institution?.emails.join(', ') ?? ''} /><small>Separe múltiplos endereços por vírgula.</small></label>

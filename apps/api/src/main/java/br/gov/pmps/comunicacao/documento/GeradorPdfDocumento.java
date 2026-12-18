@@ -39,7 +39,7 @@ import br.gov.pmps.comunicacao.documento.ModelosDocumento.DetalheDocumento;
 import br.gov.pmps.comunicacao.documento.ModelosDocumento.InstituicaoDocumento;
 
 /**
- * PDF oficial em A4: cabeçalho institucional (Estado, instituição, secretaria e setor) com brasão em todas as páginas,
+ * PDF oficial em A4: cabeçalho institucional (Estado, instituição e secretaria) com brasão em todas as páginas,
  * identificação, destinatários, conteúdo, assinaturas, elaborador, QR Code de validação no pé da última página e rodapé
  * com endereço, telefone e paginação.
  */
@@ -78,7 +78,7 @@ public final class GeradorPdfDocumento {
         try {
             Fontes fontes = carregarFontes();
             ByteArrayOutputStream conteudo = new ByteArrayOutputStream();
-            Document documento = new Document(PageSize.A4, 68, 68, 136, 72);
+            Document documento = new Document(PageSize.A4, 68, 68, 125, 72);
             PdfWriter escritor = PdfWriter.getInstance(documento, conteudo);
             escritor.setPageEvent(new Cabecalho(detalhe, instituicao, brasao, fontes));
             documento.addTitle(detalhe.assunto());
@@ -375,12 +375,11 @@ public final class GeradorPdfDocumento {
             }
             linha(camada, instituicao.razaoSocial().toUpperCase(Locale.ROOT), 9, base);
             linha(camada, detalhe.nomeSecretariaOrigem().toUpperCase(Locale.ROOT), 8.5f, base - 11);
-            linha(camada, detalhe.nomeSetorOrigem().toUpperCase(Locale.ROOT), 8.5f, base - 22);
             camada.saveState();
             camada.setColorStroke(LINHA);
             camada.setLineWidth(0.5f);
-            camada.moveTo(68, topo - 120);
-            camada.lineTo(68 + LARGURA_UTIL, topo - 120);
+            camada.moveTo(68, topo - 109);
+            camada.lineTo(68 + LARGURA_UTIL, topo - 109);
             camada.stroke();
             camada.restoreState();
         }

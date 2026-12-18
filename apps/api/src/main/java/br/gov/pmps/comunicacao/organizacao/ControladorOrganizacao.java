@@ -95,7 +95,7 @@ public class ControladorOrganizacao {
         acesso.exigirOrigem(requisicao);
         Ator ator = acesso.exigirAtor(requisicao, INSTITUICAO);
         Instituicao dados = Validacao.validar(() -> lerInstituicao(Validacao.objeto(corpo, "legalName", "taxId", "street", "number", "complement", "district", "city", "state",
-                "stateName", "postalCode", "phone", "emails", "site")), "Configurações institucionais inválidas.");
+                "postalCode", "phone", "emails", "site")), "Configurações institucionais inválidas.");
         organizacao.atualizarInstituicao(dados, ator);
         return ResponseEntity.noContent().build();
     }
@@ -321,6 +321,8 @@ public class ControladorOrganizacao {
             Validacao.exigir(item.isTextual());
             emails.add(Validacao.texto(item.textValue()).aparar().minusculo().email().maximo(254).valor());
         }
+        // O nome do Estado do cabeçalho dos documentos é derivado da UF escolhida.
+        String uf = Validacao.texto(objeto, "state").aparar().maiusculo().entre(UnidadeFederativa.siglas()).valor();
         return new Instituicao(
                 nome(objeto, "legalName"),
                 Validacao.texto(objeto, "taxId").transformar(Cnpj::normalizar).exigir(Cnpj::valido).valor(),
@@ -329,8 +331,8 @@ public class ControladorOrganizacao {
                 Validacao.texto(objeto, "complement").opcional().aparar().maximo(120).valor(),
                 nome(objeto, "district"),
                 nome(objeto, "city"),
-                Validacao.texto(objeto, "state").aparar().maiusculo().tamanho(2, 2).valor(),
-                nome(objeto, "stateName"),
+                uf,
+                UnidadeFederativa.nomeEstado(uf),
                 Validacao.texto(objeto, "postalCode").transformar(valor -> valor.replaceAll("\\D", "")).padrao(Pattern.compile("^\\d{8}$")).valor(),
                 Validacao.texto(objeto, "phone").aparar().tamanho(8, 30).valor(),
                 emails,

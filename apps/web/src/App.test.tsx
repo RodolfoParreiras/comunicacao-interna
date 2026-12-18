@@ -95,6 +95,12 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: /^setores$/i })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^geral$/i }));
     expect(await screen.findByLabelText(/razão social/i)).toBeRequired();
+    // A UF é escolhida em lista com as 27 unidades federativas; dela vem o Estado do cabeçalho, sem campo próprio.
+    const uf = screen.getByRole('combobox', { name: 'UF' });
+    expect(uf.querySelectorAll('option')).toHaveLength(27);
+    expect(uf).toHaveValue('RJ');
+    expect(screen.getByRole('option', { name: 'RJ - Rio de Janeiro' })).toBeInTheDocument();
+    expect(document.querySelector('[name="stateName"]')).toBeNull();
     expect(screen.getByRole('navigation', { name: /caminho da página/i })).toHaveTextContent('Configurações›Geral');
     fireEvent.click(screen.getByRole('button', { name: /^secretarias$/i }));
     expect(screen.getByRole('navigation', { name: /caminho da página/i })).toHaveTextContent('Configurações›Secretarias');

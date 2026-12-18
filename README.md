@@ -22,7 +22,7 @@ Esta primeira versão estabelece a fundação técnica:
 - cadastro institucional exige nome, login no padrão `primeironome.ultimonome`, CPF validado e cargo; e-mail e matrícula são opcionais;
 - autenticação utiliza somente o login; o tipo da conta não concede permissões, mas apenas contas do tipo Administrador (com MFA obrigatório) podem receber permissões administrativas;
 - barra superior institucional com nome, brasão configurável, setor atual, usuário e saída; menu lateral recolhível concentra as funcionalidades;
-- configurações gerais versionadas para nome do Estado (primeira linha do cabeçalho de todos os documentos, ex.: "Estado do Rio de Janeiro"), razão social, CNPJ, endereço, telefone, e-mails, site e brasão persistente;
+- configurações gerais versionadas para razão social, CNPJ, endereço (UF escolhida em lista com as 27 unidades federativas; dela vem o nome do Estado impresso na primeira linha do cabeçalho dos documentos, ex.: "Estado do Rio de Janeiro"), telefone, e-mails, site e brasão persistente;
 - setores com situação Ativo, Apenas leitura ou Inativo; em Apenas leitura o setor apenas consulta os documentos que já recebeu ou enviou — não envia, não recebe, não assina, não responde nem registra ciência — e deixa de aparecer como destinatário;
 - vínculos usuário-setor permanentes para fins históricos: podem ser inativados e reativados, mas nunca excluídos;
 - relatório de auditoria "Usuários do setor" (Auditoria › Usuários do setor, permissão `audit.read`): lista os usuários ativos e/ou inativos de qualquer setor, com motivo da inatividade, situação da conta e do vínculo, verificação em duas etapas, último acesso e permissões no setor, exportável em CSV e sem CPF;

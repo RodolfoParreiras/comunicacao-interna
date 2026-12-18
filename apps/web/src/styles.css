@@ -532,15 +532,14 @@ main { min-width: 0; }
 .document-modal .document-editor { margin: 0; border: 0; border-radius: 0; }
 .document-detail { display: grid; gap: 1rem; padding: 1.25rem; }
 .official-document-preview { box-sizing: border-box; width: min(100%, 794px); min-height: 900px; margin: 0 auto; padding: 46px 56px 54px; border: 1px solid #cbd5e1; background: white; color: #172033; box-shadow: 0 8px 25px #0f172a18; font-family: Arial, sans-serif; font-size: 0.88rem; line-height: 1.55; }
-.official-document-preview > header { padding-bottom: 18px; border-bottom: 1px solid #94a3b8; }
-.official-preview-brand { display: flex; align-items: center; gap: 18px; }
-.official-preview-brand > img, .official-preview-brand > span { width: 64px; height: 64px; flex: 0 0 64px; object-fit: contain; }
+.official-document-preview > header { padding-bottom: 14px; border-bottom: 1px solid #94a3b8; }
+/* Como no PDF: brasão centralizado no topo e as linhas abaixo, centralizadas, com a mesma fonte e cor do rodapé. */
+.official-preview-brand { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; color: #334155; }
+.official-preview-brand > img, .official-preview-brand > span { width: 56px; height: 56px; flex: 0 0 56px; object-fit: contain; }
 .official-preview-brand > span { display: grid; place-items: center; border-radius: 50%; color: white; background: #12365f; font-weight: 850; }
-.official-preview-brand > div { display: grid; gap: 2px; }
-.official-preview-brand strong { font-size: 0.9rem; }
-.official-preview-brand b { font-size: 0.8rem; }
-.official-preview-brand small { font-size: 0.78rem; }
-.official-preview-brand .official-preview-state { font-size: 0.76rem; letter-spacing: 0.01em; }
+.official-preview-brand > div { display: grid; gap: 1px; }
+.official-preview-brand strong, .official-preview-brand b, .official-preview-brand small, .official-preview-brand .official-preview-state { font-size: 0.76rem; font-weight: 400; letter-spacing: 0.01em; }
+.official-preview-brand strong { font-size: 0.8rem; }
 .official-preview-identifier { display: grid; gap: 8px; margin: 22px 0 18px; }
 .official-preview-identifier > b { text-align: right; font-size: 0.8rem; }
 .official-document-preview > p { margin: 8px 0; }
@@ -716,8 +715,7 @@ main { min-width: 0; }
   .document-tabs { overflow-x: auto; }
   .document-form-grid, .document-detail dl { grid-template-columns: 1fr; }
   .official-document-preview { min-height: 0; padding: 28px 24px 36px; }
-  .official-preview-brand { align-items: flex-start; }
-  .official-preview-brand > img, .official-preview-brand > span { width: 48px; height: 48px; flex-basis: 48px; }
+  .official-preview-brand > img, .official-preview-brand > span { width: 44px; height: 44px; flex-basis: 44px; }
   .official-preview-verification { grid-template-columns: 72px minmax(0, 1fr); gap: 12px; }
   .official-preview-verification img { width: 72px; height: 72px; }
   .official-document-preview.with-verification { padding-bottom: 150px; }

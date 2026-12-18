@@ -54,6 +54,7 @@ public final class GeradorPdfDocumento {
     private static final Color LINHA = Color.decode("#94a3b8");
     private static final Color CANCELADO = Color.decode("#b91c1c");
     private static final float ESPACO_ANTES_VALIDACAO = 10;
+    private static final float TAMANHO_BRASAO = 42;
 
     private record Fontes(BaseFont regular, BaseFont negrito, BaseFont italico, BaseFont negritoItalico) {
 
@@ -77,7 +78,7 @@ public final class GeradorPdfDocumento {
         try {
             Fontes fontes = carregarFontes();
             ByteArrayOutputStream conteudo = new ByteArrayOutputStream();
-            Document documento = new Document(PageSize.A4, 68, 68, 112, 72);
+            Document documento = new Document(PageSize.A4, 68, 68, 136, 72);
             PdfWriter escritor = PdfWriter.getInstance(documento, conteudo);
             escritor.setPageEvent(new Cabecalho(detalhe, instituicao, brasao, fontes));
             documento.addTitle(detalhe.assunto());
@@ -354,35 +355,40 @@ public final class GeradorPdfDocumento {
         public void onEndPage(PdfWriter escritor, Document documento) {
             PdfContentByte camada = escritor.getDirectContent();
             float topo = documento.getPageSize().getHeight();
+            float centro = documento.getPageSize().getWidth() / 2;
+            // Brasão centralizado no topo; abaixo, as linhas centralizadas com a mesma fonte e cor do rodapé.
             if (brasao != null) {
                 try {
                     Image imagem = Image.getInstance(brasao);
-                    imagem.scaleToFit(54, 54);
-                    imagem.setAbsolutePosition(68 + (54 - imagem.getScaledWidth()) / 2, topo - 89 + (54 - imagem.getScaledHeight()) / 2);
+                    imagem.scaleToFit(TAMANHO_BRASAO, TAMANHO_BRASAO);
+                    imagem.setAbsolutePosition(centro - imagem.getScaledWidth() / 2,
+                            topo - 22 - TAMANHO_BRASAO + (TAMANHO_BRASAO - imagem.getScaledHeight()) / 2);
                     camada.addImage(imagem);
                 } catch (IOException | RuntimeException erro) {
                     // Brasão inválido não impede a emissão.
                 }
             }
+            float base = topo - 79;
             if (instituicao.nomeEstado() != null && !instituicao.nomeEstado().isBlank()) {
-                linha(camada, instituicao.nomeEstado().toUpperCase(Locale.ROOT), fontes.regular(), 9, topo - 36);
+                linha(camada, instituicao.nomeEstado().toUpperCase(Locale.ROOT), 8.5f, base);
+                base -= 11;
             }
-            linha(camada, instituicao.razaoSocial().toUpperCase(Locale.ROOT), fontes.negrito(), 10, topo - 50);
-            linha(camada, detalhe.nomeSecretariaOrigem().toUpperCase(Locale.ROOT), fontes.negrito(), 9, topo - 64);
-            linha(camada, detalhe.nomeSetorOrigem().toUpperCase(Locale.ROOT), fontes.regular(), 9, topo - 78);
+            linha(camada, instituicao.razaoSocial().toUpperCase(Locale.ROOT), 9, base);
+            linha(camada, detalhe.nomeSecretariaOrigem().toUpperCase(Locale.ROOT), 8.5f, base - 11);
+            linha(camada, detalhe.nomeSetorOrigem().toUpperCase(Locale.ROOT), 8.5f, base - 22);
             camada.saveState();
             camada.setColorStroke(LINHA);
-            camada.setLineWidth(0.7f);
-            camada.moveTo(68, topo - 94);
-            camada.lineTo(527, topo - 94);
+            camada.setLineWidth(0.5f);
+            camada.moveTo(68, topo - 120);
+            camada.lineTo(68 + LARGURA_UTIL, topo - 120);
             camada.stroke();
             camada.restoreState();
         }
 
-        private void linha(PdfContentByte camada, String texto, BaseFont fonte, float tamanho, float base) {
+        private void linha(PdfContentByte camada, String texto, float tamanho, float base) {
             ColumnText coluna = new ColumnText(camada);
-            coluna.setSimpleColumn(new Phrase(texto, new Font(fonte, tamanho, Font.NORMAL, TEXTO)), 132, base - 4, 522, base + tamanho + 2, tamanho + 1,
-                    Element.ALIGN_LEFT);
+            coluna.setSimpleColumn(new Phrase(texto, fontes.fonte(fontes.regular(), tamanho, SECUNDARIO)), 68, base - 4, 68 + LARGURA_UTIL,
+                    base + tamanho + 2, tamanho + 1, Element.ALIGN_CENTER);
             try {
                 coluna.go();
             } catch (DocumentException erro) {
